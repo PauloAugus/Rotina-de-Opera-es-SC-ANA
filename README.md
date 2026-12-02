@@ -1,0 +1,1 @@
+# Rotina-de-Opera-es-SC-ANA
