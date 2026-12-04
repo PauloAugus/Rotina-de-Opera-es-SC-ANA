@@ -189,7 +189,7 @@ async function readXlsx(buf,prog){
 }
 
 /* ---------- estado e preparação dos dados ---------- */
-const S={file:null,size:0,wb:null,rel:null,rows:[],base:{},groups:[],has:false,mod:'dash',f:{base:'',dig:'',q:''},gtab:0,gen:null};
+const S={showAll:{},hasMB:false,tot:0,file:null,size:0,wb:null,rel:null,rows:[],base:{},groups:[],has:false,mod:'dash',f:{base:'',dig:'',q:''},gtab:0,gen:null};
 const ISBASE=n=>/^(base|distribui|sheet\d*$)/i.test(n)||false;
 
 function prep(){
@@ -321,17 +321,18 @@ function vbars(items,W,H){ // items:[{n,real,meta}]
   const L=56,R=14,T=34,B=88,max=niceMax(Math.max(1,...items.map(i=>Math.max(i.real,i.meta)))),n=items.length,bw=(W-L-R)/n;
   const ys=v=>T+(1-v/max)*(H-T-B);
   let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">`;
-  s+=`<rect x="${L}" y="8" width="10" height="10" fill="#b8c2d3"/><text x="${L+16}" y="17" font-size="10" fill="var(--s2)">Meta</text><rect x="${L+60}" y="8" width="10" height="10" fill="#e5192f"/><text x="${L+76}" y="17" font-size="10" fill="var(--s2)">Realizado</text>`;
+  const hasM=items.some(i=>i.meta>0);
+  s+=(hasM?`<rect x="${L}" y="8" width="10" height="10" fill="#b8c2d3"/><text x="${L+16}" y="17" font-size="10" fill="var(--s2)">Meta</text>`:'')+`<rect x="${L+(hasM?60:0)}" y="8" width="10" height="10" fill="#e5192f"/><text x="${L+(hasM?76:16)}" y="17" font-size="10" fill="var(--s2)">Realizado</text>`;
   for(let i=0;i<=4;i++){const v=max*i/4,y=ys(v);s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="var(--g1)"/><text x="${L-8}" y="${y+3}" text-anchor="end" font-size="9" fill="var(--s1)">${max>=10000?fmt(v/1000)+'k':fmt(v)}</text>`}
   s+=`<text transform="translate(12 ${(T+H-B)/2}) rotate(-90)" text-anchor="middle" font-size="11" fill="var(--s2)">Pedidos</text>`;
   const g=Math.min(bw*.62,70);
   items.forEach((it,i)=>{const cx=L+bw*(i+.5),yr=ys(it.real),ym=ys(it.meta);
     if(it.meta>0)s+=`<rect x="${cx-g/2-0}" y="${ym}" width="${g*.5}" height="${H-B-ym}" fill="#b8c2d3"><title>Meta: ${fmt(it.meta)}</title></rect>`;
-    s+=`<rect x="${it.meta>0?cx:cx-g/2}" y="${yr}" width="${it.meta>0?g*.5:g}" height="${Math.max(H-B-yr,0)}" fill="#e5192f"><title>${esc(it.n)}: ${fmt(it.real)}</title></rect><text x="${cx}" y="${yr-4}" text-anchor="middle" font-size="9" fill="var(--s2)">${it.meta>0?fmt(it.meta):'—'}</text>`;
+    s+=`<rect x="${it.meta>0?cx:cx-g/2}" y="${yr}" width="${it.meta>0?g*.5:g}" height="${Math.max(H-B-yr,0)}" fill="#e5192f"><title>${esc(it.n)}: ${fmt(it.real)}</title></rect><text x="${cx}" y="${yr-4}" text-anchor="middle" font-size="9" fill="var(--s2)">${hasM?(it.meta>0?fmt(it.meta):'—'):fmt(it.real)}</text>`;
     s+=`<text transform="translate(${cx} ${H-B+10}) rotate(-35)" text-anchor="end" font-size="9" fill="var(--s2)">${esc(it.n.length>22?it.n.slice(0,21)+'…':it.n)}</text>`});
   return s+'</svg>';
 }
-function heatmap(M,hours,ops,W,rowH){
+function heatmap(M,hours,ops,W,rowH,tl){tl=tl||'Total';
   const tot=hours.map(h=>ops.reduce((a,o)=>a+(M[o].h[h]||0),0)),grand=tot.reduce((a,b)=>a+b,0);
   let max=0;ops.forEach(o=>hours.forEach(h=>{if((M[o].h[h]||0)>max)max=M[o].h[h]}));
   const L=Math.min(210,W*.2),Tt=26,cw=(W-L-46)/(hours.length+0.0),H=Tt+(ops.length+1)*rowH+8;
@@ -344,7 +345,7 @@ function heatmap(M,hours,ops,W,rowH){
     hours.forEach((h,i)=>{const v=M[o].h[h];if(!v)return;const c=col(v),dark=v/max>.45;
       s+=`<rect x="${L+cw*i+.5}" y="${y+.5}" width="${cw-1}" height="${rowH-1}" fill="${c}"><title>${esc(o)} · ${h}h: ${fmt(v)}</title></rect><text x="${L+cw*(i+.5)}" y="${y+rowH*.68}" text-anchor="middle" font-size="${rowH<14?7.5:9}" fill="${dark?'#fff':'#234'}">${fmt(v)}</text>`});
     s+=`<text x="${W-23}" y="${y+rowH*.68}" text-anchor="middle" font-size="${rowH<14?7.5:9}" fill="var(--s2)">${fmt(M[o].t)}</text>`});
-  const y=Tt+ops.length*rowH;s+=`<text x="${L-6}" y="${y+rowH*.68}" text-anchor="end" font-size="9" fill="#d97706">Total</text>`;
+  const y=Tt+ops.length*rowH;s+=`<text x="${L-6}" y="${y+rowH*.68}" text-anchor="end" font-size="9" fill="#d97706">${tl}</text>`;
   hours.forEach((h,i)=>s+=`<text x="${L+cw*(i+.5)}" y="${y+rowH*.68}" text-anchor="middle" font-size="${rowH<14?7.5:9}" fill="var(--s2)">${fmt(tot[i])}</text>`);
   s+=`<text x="${W-23}" y="${y+rowH*.68}" text-anchor="middle" font-size="9" fill="var(--s2)">${fmt(grand)}</text>`;
   return s+'</svg>';
@@ -358,15 +359,17 @@ function dl(name,head,rows){const csv='﻿'+[head,...rows].map(r=>r.map(v=>{v=St
 const view=$('#view');
 function table(head,rows,cls){return `<div class="tw ${cls||''}"><table><thead><tr>${head.map((h,i)=>`<th class="${h[1]?'n':''}">${esc(h[0])}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`}
 function srcline(){return `${fmt(S.cur.length)} registros visíveis · ${esc(S.file)}`}
-function baseRow(e){const meta=e.meta,sal=e.n-meta;return `<tr><td>${esc(e.name)}</td><td class="n">${e.code??'—'}</td>${gcell(grow(e.hh))}<td>${fmt(e.n)}</td><td>${pct(e.n,meta)}</td><td class="${sal<0?'neg':''}">${sgn(sal)}</td></tr>`}
-const BH=()=>[['Base destino'],['Código',1],[GH()],['Realizado'],['Atingimento'],['Saldo']];
-
+const shr=n=>S.tot?fmt1(n/S.tot*100)+'%':'—';
+function baseHead(f){const h=[[f],['Código',1],[GH()],['Realizado',1],['% do total',1]];if(S.hasMB)h.push(['Meta',1],['Atingimento',1],['Saldo',1]);return h}
+function baseRow(e){return `<tr><td>${esc(e.name)}</td><td class="n">${e.code??'—'}</td>${gcell(grow(e.hh))}<td class="n">${fmt(e.n)}</td><td class="n">${shr(e.n)}</td>${S.hasMB?`<td class="n">${fmt(e.meta)}</td><td class="n">${pct(e.n,e.meta)}</td><td class="n ${e.n-e.meta<0?'neg':''}">${sgn(e.n-e.meta)}</td>`:''}</tr>`}
+function limited(head,rows,lim,id){const all=S.showAll[id];const r=all||rows.length<=lim?rows:rows.slice(0,lim);return table(head,r,'big')+(rows.length>lim?`<p><button class="btn" data-more="${id}">${all?'Mostrar só as '+lim+' maiores':'Ver todas as '+rows.length+' bases'}</button></p>`:'')}
+function bindMore(rr){view.querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{S.showAll[b.dataset.more]=!S.showAll[b.dataset.more];rr()})}
 function renderEmpty(){view.innerHTML=`<div class="empty"><div class="big">📦</div><h1 style="font-size:26px">Acompanhamento da operação</h1><p>Arraste a planilha de <b>inserido em lote</b> do JMS (.xlsx) para a barra lateral — ou em qualquer lugar da página — para montar o painel.</p><p><button class="btn" onclick="$('#file').click()">Escolher planilha</button></p><p class="cap" style="color:#888">Tudo é calculado no seu navegador; nenhum dado é enviado a servidor.</p></div>`}
 
 function render(){
   renderSide();
   if(!S.wb){renderEmpty();return}
-  S.cur=visible();S.hL=hrInfo();const E=entities(S.cur);S.E=E;S.redraw=null;
+  S.cur=visible();S.tot=S.cur.length;S.hL=hrInfo();const E=entities(S.cur);S.E=E;S.hasMB=[...E.values()].some(e=>e.meta>0);S.redraw=null;
   ({dash:rDash,fran:rFran,dist:rDist,rel:rRel})[S.mod](E);
 }
 function renderSide(){
@@ -381,47 +384,67 @@ function renderSide(){
 function hourData(rows){const h=Array(24).fill(0);rows.forEach(r=>{if(r.h>=0)h[r.h]++});return h}
 function opMatrix(rows){const M={};rows.forEach(r=>{const o=M[r.d]||(M[r.d]={h:{},t:0});o.t++;if(r.h>=0)o.h[r.h]=(o.h[r.h]||0)+1});return M}
 
+function insights(rows,E,H,M,ops,eqN){
+  const tot=rows.length;if(!tot)return '';
+  const hs=H.map((v,i)=>[i,v]).filter(x=>x[1]>0),L=S.hL,avg=tot/Math.max(1,hs.length),pk=hs.slice().sort((a,b)=>b[1]-a[1])[0];
+  const gaps=[];if(hs.length){for(let h=hs[0][0];h<=hs[hs.length-1][0];h++)if(!H[h])gaps.push(h+'h')}
+  const es=[...E.values()].filter(e=>e.n>0).sort((a,b)=>b.n-a.n),top5=es.slice(0,5).reduce((a,e)=>a+e.n,0);
+  const G=groupsOf(E).filter(g=>g.real>0).sort((a,b)=>b.real-a.real);
+  const gw=L>=1?grow(H):null;const b=[];
+  b.push(`<b>Ritmo:</b> ${fmt(tot)} pedidos em ${hs.length} horas com produção, média de ${fmt(avg)}/h. Pico às ${pk[0]}h com ${fmt(pk[1])} (${fmt1(pk[1]/tot*100)}% do dia).`);
+  if(L>=1)b.push(`<b>Última hora (${L}h):</b> ${fmt(H[L])} pedidos, <span class="${gw>0?'pos':gw<0?'neg':''}">${gtxt(gw)}</span> vs ${L-1}h (${fmt(H[L-1])}).`+(gw!=null&&gw<0?' Produção em queda.':gw>0?' Produção em alta.':''));
+  if(gaps.length)b.push(`<b>Horas sem produção:</b> ${gaps.join(', ')}.`);
+  if(G.length)b.push(`<b>Distribuição:</b> ${esc(G[0].name)} lidera com ${fmt1(G[0].real/tot*100)}% do volume; as 5 maiores bases somam ${fmt1(top5/tot*100)}% (${esc(es[0].name)} em 1º, ${fmt(es[0].n)}).`);
+  if(ops.length)b.push(`<b>Equipe:</b> ${eqN?'a bipagem automática respondeu por '+fmt1(eqN/tot*100)+'% dos pedidos; ':''}entre as ${ops.length} pessoas, ${esc(ops[0])} lidera com ${fmt(M[ops[0]].t)} (${fmt1(M[ops[0]].t/tot*100)}%).`);
+  return `<div class="panel" style="margin-top:12px"><h3>Leitura rápida do dia</h3><ul style="margin:0;padding:12px 18px 12px 34px;line-height:1.7;font-size:13.5px">${b.map(x=>'<li>'+x+'</li>').join('')}</ul></div>`;
+}
 function rDash(E){
-  const rows=S.cur,ins=rows.length,mB=[...E.values()].reduce((a,e)=>a+e.meta,0),useDia=!S.f.base&&!mB&&S.metaDia>0,meta=useDia?S.metaDia:mB,peso=rows.reduce((a,r)=>a+r.w,0),M=opMatrix(rows),ops=Object.keys(M).sort((a,b)=>M[b].t-M[a].t),nd=ops.filter(o=>o!=='(sem digitalizador)').length;
+  const rows=S.cur,ins=rows.length,mB=[...E.values()].reduce((a,e)=>a+e.meta,0),useDia=!S.f.base&&!mB&&S.metaDia>0,meta=useDia?S.metaDia:mB,peso=rows.reduce((a,r)=>a+r.w,0),M=opMatrix(rows),allOps=Object.keys(M).sort((a,b)=>M[b].t-M[a].t),EQ=o=>/equipamento|bipagem|\(sem digitalizador\)/i.test(o),ops=allOps.filter(o=>!EQ(o)),eqN=allOps.filter(EQ).reduce((a,o)=>a+M[o].t,0),nd=ops.length;
   const H=hourData(rows),hours=H.map((v,i)=>v?i:-1).filter(i=>i>=0),saldo=ins-meta,p=meta>0?ins/meta:0;
-  S.M=M;S.ops=ops;S.hours=hours;
+  S.M=M;S.ops=ops;S.hours=hours;const hv=ops.slice(0,15);
   const top=ops.slice(0,3);
   view.innerHTML=`<h1>Acompanhamento da operação</h1><div class="cap">${srcline()}</div>
   <div class="kpis">
    <div class="kpi" style="--c:var(--or)"><small>Inserido em lote</small><div>${fmt(ins)}</div><span>expedição</span></div>
-   <div class="kpi" style="--c:var(--bl)"><small>Meta</small><div>${fmt(meta)}</div><span>${useDia?esc(S.metaRot):"Coluna 'meta' da planilha"}</span></div>
-   <div class="kpi" style="--c:var(--ye)"><small>Atingimento</small><div>${meta>0?fmt1(p*100)+'%':'0,0%'}</div><span>inserido / meta</span></div>
-   <div class="kpi" style="--c:var(--pu)"><small>Digitalizadores</small><div>${fmt(nd)}</div><span>todos identificados</span></div>
+   <div class="kpi" style="--c:var(--bl)"><small>Meta</small><div>${meta>0?fmt(meta):'—'}</div><span>${useDia?esc(S.metaRot):meta>0?"Coluna 'meta' da planilha":'sem meta carregada'}</span></div>
+   <div class="kpi" style="--c:var(--ye)"><small>Atingimento</small><div>${meta>0?fmt1(p*100)+'%':'—'}</div><span>inserido / meta</span></div>
+   <div class="kpi" style="--c:var(--pu)"><small>Digitalizadores</small><div>${fmt(nd)}</div><span>${eqN?'pessoas · + bipagem automática':'todos identificados'}</span></div>
    <div class="kpi" style="--c:var(--gr)"><small>Peso faturado (kg)</small><div>${fmt(peso)}</div><span>total do recorte</span></div>
   </div>
+  ${insights(rows,E,H,M,ops,eqN)}
   <div class="row2">
    <div class="panel"><h3>Produção por hora</h3><div class="pb" id="cHora"></div></div>
-   <div class="panel"><h3>Monitoramento de Meta</h3><div class="pb">${gauge(p)}<div class="cap" style="color:var(--mut);font-size:11px;margin:6px 4px">Próximo da Meta</div>
-     <div class="mrows"><div class="r">Pedidos Expedidos:<b>${fmt(ins)}</b></div><div class="r">Meta Total (Bases):<b>${fmt(meta)}</b></div><div class="r">Saldo da meta:<b class="${saldo<0?'neg':'pos'}">${sgn(saldo)}</b></div></div>
-     <div style="font-size:11px;margin:10px 4px 0">Progresso · ${fmt(ins)} / ${fmt(meta)}</div><div class="prog"><i style="width:${Math.min(p*100,100)}%"></i></div></div></div>
+   <div class="panel"><h3>Monitoramento de Meta</h3><div class="pb">${meta<=0?`<div class="note" style="margin:10px 6px">Sem meta do dia carregada. Inclua a planilha “Rotas transporte” deste dia na pasta do Planejamento para acompanhar o atingimento.</div><div class="mrows"><div class="r">Pedidos Expedidos:<b>${fmt(ins)}</b></div></div>`:`${gauge(p)}<div class="cap" style="color:var(--mut);font-size:11px;margin:6px 4px">${p>=1?'Meta atingida':'Próximo da Meta'}</div>
+     <div class="mrows"><div class="r">Pedidos Expedidos:<b>${fmt(ins)}</b></div><div class="r">Meta Total:<b>${fmt(meta)}</b></div><div class="r">Saldo da meta:<b class="${saldo<0?'neg':'pos'}">${sgn(saldo)}</b></div></div>
+     <div style="font-size:11px;margin:10px 4px 0">Progresso · ${fmt(ins)} / ${fmt(meta)}</div><div class="prog"><i style="width:${Math.min(p*100,100)}%"></i></div>`}</div></div>
   </div>
-  <div class="panel" style="margin-top:12px"><h3>Heatmap de produtividade por digitalizador</h3><div class="pb"><button class="btn" id="bH">🔍 Ampliar heatmap</button><div id="cHeat" style="margin-top:6px"></div></div></div>
-  <div class="panel" style="margin-top:12px"><h3>Ranking de digitalizadores</h3><div class="pb"><button class="btn" id="bR">🔍 Ampliar ranking</button><div id="cRank" style="margin-top:6px"></div></div></div>
+  <div class="panel" style="margin-top:12px"><h3>Heatmap de produtividade${ops.length>hv.length?' · top '+hv.length+' de '+ops.length+' pessoas':''}</h3><div class="pb"><button class="btn" id="bH">🔍 Ampliar heatmap</button><div id="cHeat" style="margin-top:6px"></div></div></div>
+  <div class="panel" style="margin-top:12px"><h3>Ranking de digitalizadores${ops.length>10?' · top 10 de '+ops.length+' pessoas':''}</h3><div class="pb"><button class="btn" id="bR">🔍 Ampliar ranking</button><div id="cRank" style="margin-top:6px"></div></div></div>
   <div class="row3">${top.map((o,i)=>`<div class="pod" style="--c:${['#f5a623','#8aa4c8','#e0903c'][i]}"><small>${['🥇 1º','🥈 2º','🥉 3º'][i]} LUGAR</small><b>${esc(o)}</b><span>${fmt(M[o].t)} pedidos</span></div>`).join('')}</div>`;
   const draw=()=>{const w=Math.max(360,$('#cHora').clientWidth);
     $('#cHora').innerHTML=areaChart(H.map((y,x)=>({x,y})).filter(d=>d.y>0),w);
-    const wh=Math.max(500,$('#cHeat').clientWidth);$('#cHeat').innerHTML=heatmap(M,hours,ops,wh,12.5);
-    $('#cRank').innerHTML=hbars(ops.map(o=>({n:o,v:M[o].t})),Math.max(500,$('#cRank').clientWidth),12.5)};
+    const wh=Math.max(500,$('#cHeat').clientWidth);const hh2=hours.filter(h=>hv.some(o=>M[o].h[h]));$('#cHeat').innerHTML=heatmap(M,hh2,hv,wh,16,ops.length>hv.length?'Subtotal':'Total');
+    $('#cRank').innerHTML=hbars(ops.slice(0,10).map(o=>({n:o,v:M[o].t})),Math.max(500,$('#cRank').clientWidth),22)};
   draw();S.redraw=draw;
-  $('#bH').onclick=()=>modal('Heatmap de produtividade por digitalizador',w=>heatmap(M,hours,ops,w,20));
-  $('#bR').onclick=()=>modal('Ranking de digitalizadores',w=>hbars(ops.map(o=>({n:o,v:M[o].t})),w,22));
+  $('#bH').onclick=()=>modal('Heatmap de produtividade — todas as pessoas',w=>heatmap(M,hours,ops,w,20));
+  $('#bR').onclick=()=>modal('Ranking de digitalizadores — todas as pessoas',w=>hbars(ops.map(o=>({n:o,v:M[o].t})),w,22));
 }
 function modal(t,fn){$('#mt').textContent=t;$('#mask').classList.add('on');const w=Math.max(700,Math.min(innerWidth*.9,1500)-40);$('#mb').innerHTML=fn(w)}
 $('#mx').onclick=()=>$('#mask').classList.remove('on');$('#mask').onclick=e=>{if(e.target.id==='mask')$('#mask').classList.remove('on')};
 
 function rFran(E){
-  const es=[...E.values()].filter(e=>e.code!=null).sort((a,b)=>b.n-a.n);
-  const pos=es.filter(e=>e.n-e.meta>0).sort((a,b)=>(b.n-b.meta)-(a.n-a.meta)).slice(0,10),neg=es.filter(e=>e.n-e.meta<0).sort((a,b)=>(a.n-a.meta)-(b.n-b.meta)).slice(0,10);
-  const blk=(t,sub,l)=>`<div class="panel"><h3>${t}</h3><div class="pb" style="padding:0 14px 12px"><div class="cap" style="color:#999;font-size:9.5px;margin:6px 0 0">${sub}</div></div>${l.length?table(BH(),l.map(baseRow)):'<div class="note">Nenhuma base nesta categoria.</div>'}</div>`;
+  const es=[...E.values()].filter(e=>e.code!=null).sort((a,b)=>b.n-a.n),L=S.hL;
+  const cand=L>=1?es.filter(e=>e.hh[L-1]>=20).map(e=>({e,g:grow(e.hh)})).filter(x=>x.g!=null):[];
+  const up=cand.filter(x=>x.g>0).sort((a,b)=>b.g-a.g).slice(0,10),dn=cand.filter(x=>x.g<0).sort((a,b)=>a.g-b.g).slice(0,10);
+  const H=[['Base destino'],['Código',1],[L>=1?(L-1)+'h':'Hora ant.',1],[L>=1?L+'h':'Hora atual',1],['% cresc. HR',1]];
+  const row=x=>`<tr><td>${esc(x.e.name)}</td><td class="n">${x.e.code}</td><td class="n">${fmt(x.e.hh[L-1])}</td><td class="n">${fmt(x.e.hh[L])}</td>${gcell(x.g).replace('<td','<td style="text-align:right"')}</tr>`;
+  const blk=(t,sub,l)=>`<div class="panel"><h3>${t}</h3><div class="pb" style="padding:0 14px 12px"><div class="cap" style="color:var(--mut);font-size:10.5px;margin:6px 0 0">${sub}</div></div>${l.length?table(H,l.map(row)):'<div class="note">Nenhuma base nesta categoria.</div>'}</div>`;
+  const sub=L>=1?`Hora ${L}h vs ${L-1}h · só bases com 20 pedidos ou mais na hora anterior`:'';
   view.innerHTML=`<h1>Franquias</h1><div class="cap">${srcline()}</div>
-  <div class="row2" style="grid-template-columns:1fr 1fr">${blk('↑ 10 ofensores positivos','Acima da meta planejada',pos)}${blk('↓ 10 ofensores negativos','Abaixo da meta planejada',neg)}</div>
-  <h2>Controle de metas por base destino</h2>${table(BH(),es.map(baseRow),'big')}
-  <div class="foot">Fonte: ${esc(S.file)} · Meta: Coluna 'meta' da planilha · Gerado em ${stamp()}</div>`;
+  <div class="row2" style="grid-template-columns:1fr 1fr">${blk('↑ 10 maiores altas na hora',sub,up)}${blk('↓ 10 maiores quedas na hora',sub,dn)}</div>
+  <h2>Produção por base destino</h2>${limited(baseHead('Base destino'),es.map(baseRow),25,'fran')}
+  <div class="foot">Fonte: ${esc(S.file)} · Gerado em ${stamp()}</div>`;
+  bindMore(()=>rFran(E));
 }
 function stamp(){const d=new Date(),p=n=>String(n).padStart(2,'0');return`${p(d.getUTCDate())}/${p(d.getUTCMonth()+1)}/${d.getUTCFullYear()} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())} UTC`}
 
@@ -431,25 +454,25 @@ function rDist(E){
   const kp=(t,v,s,c)=>`<div class="kpi" style="--c:${c}"><small>${t}</small><div>${v}</div><span>${s}</span></div>`;
   const sal=g.real-g.meta;
   view.innerHTML=`<h2 style="margin-top:0">Resumo por grupo</h2>
-  ${table([['Grupo'],['Bases',1],[GH()],['Realizado'],['Atingimento'],['Saldo']],G.map(x=>`<tr><td>${esc(x.name)}</td><td class="n">${fmt(x.bases)}</td>${gcell(grow(x.hh))}<td>${fmt(x.real)}</td><td>${pct(x.real,x.meta)}</td><td>${sgn(x.real-x.meta)}</td></tr>`),'big')}
+  ${table([['Grupo'],['Bases',1],[GH()],['Realizado',1],['% do total',1]].concat(S.hasMB?[['Meta',1],['Atingimento',1],['Saldo',1]]:[]),G.map(x=>`<tr><td>${esc(x.name)}</td><td class="n">${fmt(x.bases)}</td>${gcell(grow(x.hh))}<td class="n">${fmt(x.real)}</td><td class="n">${shr(x.real)}</td>${S.hasMB?`<td class="n">${fmt(x.meta)}</td><td class="n">${pct(x.real,x.meta)}</td><td class="n">${sgn(x.real-x.meta)}</td>`:''}</tr>`),'big')}
   <div class="panel" style="margin-top:14px"><div class="pb" id="cG"></div></div>
   <div class="cap" style="color:#888;margin-top:14px;font-size:11px">O grupo 'Sem grupo' reúne bases com pedidos/meta que não aparecem na aba 'Distribuição de bases'.</div>
   <h2 style="font-size:16px;margin:18px 0 0">Resultado de cada grupo</h2>
   <div class="tabs">${G.map((x,i)=>`<button class="${i===S.gtab?'on':''}" data-i="${i}">${esc(x.name)}</button>`).join('')}</div>
-  <div class="kpis" style="grid-template-columns:repeat(4,1fr)">${kp('Meta',fmt(g.meta),fmt(g.bases)+' bases','var(--bl)')}${kp('Realizado',fmt(g.real),'pedidos expedidos','#e5192f')}${kp('Atingimento',pct(g.real,g.meta),'realizado / meta','var(--ye)')}${kp('Saldo',sgn(sal),'realizado − meta','var(--gr)')}</div>
+  <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">${kp('Realizado',fmt(g.real),'pedidos expedidos','#e5192f')}${kp('% do total',shr(g.real),'do volume do recorte','var(--bl)')}${kp('Bases ativas',fmt(g.es.filter(e=>e.n>0).length),'de '+fmt(g.bases)+(g.sem?' com pedidos':' cadastradas'),'var(--pu)')}${kp('% cresc. HR',gtxt(grow(g.hh)),S.hL>=1?S.hL+'h vs '+(S.hL-1)+'h':'hora a hora','var(--gr)')}</div>
   <div class="panel" style="margin-top:0"><div class="pb" id="cB"></div></div>
-  <div style="margin-top:14px">${table([['Base'],['Código',1],[GH()],['Realizado'],['Atingimento'],['Saldo']],sorted.map(baseRow),'big')}</div>
+  <div style="margin-top:14px">${limited(baseHead('Base'),sorted.map(baseRow),20,'dist')}</div>
   <p><button class="btn" id="dlD">⬇ Baixar distribuição (CSV)</button></p>
-  <div class="foot">Fonte: ${esc(S.file)} · Meta: Coluna 'meta' da planilha · Gerado em ${stamp()}</div>`;
+  <div class="foot">Fonte: ${esc(S.file)} · Gerado em ${stamp()}</div>`;
   const draw=()=>{$('#cG').innerHTML=vbars(G.map(x=>({n:x.name,real:x.real,meta:x.meta})),Math.max(500,$('#cG').clientWidth),340);
     const nz=g.hh.map((v,i)=>v?i:-1).filter(i=>i>=0);const hrs=nz.length?Array.from({length:nz[nz.length-1]-nz[0]+1},(_,i)=>nz[0]+i):[];
-    const top=sorted.slice(0,10),rest=sorted.slice(10);
+    const top=sorted.slice(0,5),rest=sorted.slice(5);
     const ser=top.map((e,i)=>({n:e.name,h:e.hh,c:PAL[i%11],w:1.8}));
     if(rest.length)ser.push({n:`Demais (${rest.length} bases)`,h:sumH(rest),c:'#8a93a6',w:1.6,d:1});
     $('#cB').innerHTML=hrs.length?lineChart(ser,hrs,Math.max(500,$('#cB').clientWidth),340)+legend(ser):'<div class="note">Sem produção por hora neste grupo.</div>'};
   draw();S.redraw=draw;
-  view.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{S.gtab=+b.dataset.i;rDist(E)});
-  $('#dlD').onclick=()=>dl('distribuicao_de_bases.csv',['Grupo','Base destino','Código','% cresc. HR','Realizado','Atingimento','Saldo'],G.flatMap(x=>x.es.slice().sort((a,b)=>b.n-a.n).map(e=>[x.name,e.name,e.code??'',gtxt(grow(e.hh)),e.n,e.meta>0?(e.n/e.meta*100).toFixed(1)+'%':'',e.n-e.meta])));
+  view.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{S.gtab=+b.dataset.i;rDist(E)});bindMore(()=>rDist(E));
+  $('#dlD').onclick=()=>dl('distribuicao_de_bases.csv',['Grupo','Base destino','Código','% cresc. HR','Realizado','% do total'],G.flatMap(x=>x.es.slice().sort((a,b)=>b.n-a.n).map(e=>[x.name,e.name,e.code??'',gtxt(grow(e.hh)),e.n,shr(e.n)])));
 }
 
 function rRel(E){
@@ -458,8 +481,8 @@ function rRel(E){
    ['Dados filtrados (registro a registro)',`${fmt(rows.length)} linhas`,()=>dl('dados_filtrados.csv',['Pedido','Lote','Hora','Digitalizador','Base destino','Código','Cliente','Peso faturado'],rows.map(r=>[r.p,r.l,r.h<0?'':r.h,r.d,r.b,r.c??'',r.cli,r.w]))],
    ['Produção por hora',`${H.filter(Boolean).length} horas`,()=>dl('producao_por_hora.csv',['Hora','Pedidos'],H.map((v,i)=>[i,v]).filter(x=>x[1]))],
    ['Ranking de digitalizadores',`${Object.keys(M).length} digitalizadores`,()=>dl('ranking_digitalizadores.csv',['Digitalizador','Pedidos'],Object.entries(M).sort((a,b)=>b[1].t-a[1].t).map(([o,v])=>[o,v.t]))],
-   ['Controle de metas por base destino',`${es.length} bases`,()=>dl('metas_por_base.csv',['Base destino','Código','% cresc. HR','Realizado','Atingimento','Saldo'],es.map(e=>[e.name,e.code??'',gtxt(grow(e.hh)),e.n,e.meta>0?(e.n/e.meta*100).toFixed(1)+'%':'',e.n-e.meta]))],
-   ['Resumo por grupo',`${G.length} grupos`,()=>dl('resumo_por_grupo.csv',['Grupo','Bases','% cresc. HR','Realizado','Atingimento','Saldo'],G.map(x=>[x.name,x.bases,gtxt(grow(x.hh)),x.real,x.meta>0?(x.real/x.meta*100).toFixed(1)+'%':'',x.real-x.meta]))]];
+   ['Controle de metas por base destino',`${es.length} bases`,()=>dl('metas_por_base.csv',['Base destino','Código','% cresc. HR','Realizado','% do total'],es.map(e=>[e.name,e.code??'',gtxt(grow(e.hh)),e.n,shr(e.n)]))],
+   ['Resumo por grupo',`${G.length} grupos`,()=>dl('resumo_por_grupo.csv',['Grupo','Bases','% cresc. HR','Realizado','% do total'],G.map(x=>[x.name,x.bases,gtxt(grow(x.hh)),x.real,shr(x.real)]))]];
   view.innerHTML=`<h1>Relatórios</h1><div class="cap">${srcline()}</div><div class="tw big"><table><thead><tr><th>Relatório</th><th>Conteúdo</th><th></th></tr></thead><tbody>${items.map((x,i)=>`<tr><td>${x[0]}</td><td>${x[1]}</td><td class="n"><button class="btn" data-i="${i}">⬇ Baixar CSV</button></td></tr>`).join('')}</tbody></table></div><div class="foot">Os relatórios respeitam os filtros da barra lateral.</div>`;
   view.querySelectorAll('button[data-i]').forEach(b=>b.onclick=items[+b.dataset.i][2]);
 }
