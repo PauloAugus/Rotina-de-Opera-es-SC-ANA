@@ -401,7 +401,7 @@ function insights(rows,E,H,M,ops,eqN){
 function rDash(E){
   const rows=S.cur,ins=rows.length,mB=[...E.values()].reduce((a,e)=>a+e.meta,0),useDia=!S.f.base&&!mB&&S.metaDia>0,meta=useDia?S.metaDia:mB,peso=rows.reduce((a,r)=>a+r.w,0),M=opMatrix(rows),allOps=Object.keys(M).sort((a,b)=>M[b].t-M[a].t),EQ=o=>/\(sem digitalizador\)/i.test(o),ops=allOps.filter(o=>!EQ(o)),eqN=allOps.filter(EQ).reduce((a,o)=>a+M[o].t,0),nd=ops.length;
   const H=hourData(rows),hours=H.map((v,i)=>v?i:-1).filter(i=>i>=0),saldo=ins-meta,p=meta>0?ins/meta:0;
-  S.M=M;S.ops=ops;S.hours=hours;const hv=ops.slice(0,15);
+  S.M=M;S.ops=ops;S.hours=hours;const hv=ops.slice(0,15),rk=ops.filter(o=>!/equipamento|bipagem/i.test(o));
   const top=ops.slice(0,3);
   view.innerHTML=`<h1>Acompanhamento da operação</h1><div class="cap">${srcline()}</div>
   <div class="kpis">
@@ -419,15 +419,15 @@ function rDash(E){
      <div style="font-size:11px;margin:10px 4px 0">Progresso · ${fmt(ins)} / ${fmt(meta)}</div><div class="prog"><i style="width:${Math.min(p*100,100)}%"></i></div>`}</div></div>
   </div>
   <div class="panel" style="margin-top:12px"><h3>Heatmap de produtividade${ops.length>hv.length?' · top '+hv.length+' de '+ops.length+' digitalizadores':''}</h3><div class="pb"><button class="btn" id="bH">🔍 Ampliar heatmap</button><div id="cHeat" style="margin-top:6px"></div></div></div>
-  <div class="panel" style="margin-top:12px"><h3>Ranking de digitalizadores${ops.length>10?' · top 10 de '+ops.length+' digitalizadores':''}</h3><div class="pb"><button class="btn" id="bR">🔍 Ampliar ranking</button><div id="cRank" style="margin-top:6px"></div></div></div>
+  <div class="panel" style="margin-top:12px"><h3>Ranking de digitalizadores${rk.length>10?' · top 10 de '+rk.length+' pessoas':''}</h3><div class="pb"><button class="btn" id="bR">🔍 Ampliar ranking</button><div id="cRank" style="margin-top:6px"></div></div></div>
   <div class="row3">${top.map((o,i)=>`<div class="pod" style="--c:${['#f5a623','#8aa4c8','#e0903c'][i]}"><small>${['🥇 1º','🥈 2º','🥉 3º'][i]} LUGAR</small><b>${esc(o)}</b><span>${fmt(M[o].t)} pedidos</span></div>`).join('')}</div>`;
   const draw=()=>{const w=Math.max(360,$('#cHora').clientWidth);
     $('#cHora').innerHTML=areaChart(H.map((y,x)=>({x,y})).filter(d=>d.y>0),w);
     const wh=Math.max(500,$('#cHeat').clientWidth);const hh2=hours.filter(h=>hv.some(o=>M[o].h[h]));$('#cHeat').innerHTML=heatmap(M,hh2,hv,wh,16,ops.length>hv.length?'Subtotal':'Total');
-    $('#cRank').innerHTML=hbars(ops.slice(0,10).map(o=>({n:o,v:M[o].t})),Math.max(500,$('#cRank').clientWidth),22)};
+    $('#cRank').innerHTML=hbars(rk.slice(0,10).map(o=>({n:o,v:M[o].t})),Math.max(500,$('#cRank').clientWidth),22)};
   draw();S.redraw=draw;
   $('#bH').onclick=()=>modal('Heatmap de produtividade — todos os digitalizadores',w=>heatmap(M,hours,ops,w,20));
-  $('#bR').onclick=()=>modal('Ranking de digitalizadores — todos os digitalizadores',w=>hbars(ops.map(o=>({n:o,v:M[o].t})),w,22));
+  $('#bR').onclick=()=>modal('Ranking de digitalizadores — todos os digitalizadores',w=>hbars(rk.map(o=>({n:o,v:M[o].t})),w,22));
 }
 function modal(t,fn){$('#mt').textContent=t;$('#mask').classList.add('on');const w=Math.max(700,Math.min(innerWidth*.9,1500)-40);$('#mb').innerHTML=fn(w)}
 $('#mx').onclick=()=>$('#mask').classList.remove('on');$('#mask').onclick=e=>{if(e.target.id==='mask')$('#mask').classList.remove('on')};
