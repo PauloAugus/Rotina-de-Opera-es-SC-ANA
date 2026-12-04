@@ -18,10 +18,15 @@ meta_dia = float(opts.get('--meta-dia', 0))
 meta_rot = opts.get('--meta-rotulo', '')
 
 COLS = ['Número de pedido JMS', 'Número do lote', 'Tempo de digitalização', 'Digitalizador', 'Base Destino', 'Nome do cliente', 'Peso Faturado']
-d = pd.read_excel(lote, dtype=str)
-# o JMS repete "Nome do cliente"/"Nome do Cliente": junta os dois
-low = {c.lower(): c for c in d.columns[::-1]}
-cli = d.filter(regex='(?i)^nome do cliente$').bfill(axis=1).iloc[:, 0] if d.filter(regex='(?i)^nome do cliente$').shape[1] else ''
+ALIAS = {'Unidade de destino': 'Base Destino'}
+want = {c.lower() for c in COLS} | {'nome do cliente', 'unidade de destino'}
+d = pd.read_excel(lote, dtype=str, usecols=lambda c: str(c).strip().lower() in want)
+d = d.rename(columns=ALIAS)
+# exporta do JMS traz também lotes (BR...) e pedidos filhos (com "-"): fica só pedido mãe (as repetições são mantidas, como na planilha-modelo)
+ped = d['Número de pedido JMS'].fillna('').str.strip()
+d = d[~ped.str.contains('-') & ~ped.str.upper().str.startswith('BR') & (ped != '')]
+cli = d.filter(regex='(?i)^nome do cliente$').bfill(axis=1).iloc[:, 0]
+d = d.loc[:, ~(d.columns.str.lower() == 'nome do cliente')]
 d['Nome do cliente'] = cli
 d = d[[c for c in COLS]].fillna('')
 d['Peso Faturado'] = pd.to_numeric(d['Peso Faturado'], errors='coerce').fillna(0)
