@@ -360,8 +360,8 @@ const view=$('#view');
 function table(head,rows,cls){return `<div class="tw ${cls||''}"><table><thead><tr>${head.map((h,i)=>`<th class="${h[1]?'n':''}">${esc(h[0])}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`}
 function srcline(){return `${fmt(S.cur.length)} registros visíveis · ${esc(S.file)}`}
 const shr=n=>S.tot?fmt1(n/S.tot*100)+'%':'—';
-function baseHead(f){const h=[[f],['Código',1],[GH()],['Realizado',1],['% do total',1]];if(S.hasMB)h.push(['Meta',1],['Atingimento',1],['Saldo',1]);return h}
-function baseRow(e){return `<tr><td>${esc(e.name)}</td><td class="n">${e.code??'—'}</td>${gcell(grow(e.hh))}<td class="n">${fmt(e.n)}</td><td class="n">${shr(e.n)}</td>${S.hasMB?`<td class="n">${fmt(e.meta)}</td><td class="n">${pct(e.n,e.meta)}</td><td class="n ${e.n-e.meta<0?'neg':''}">${sgn(e.n-e.meta)}</td>`:''}</tr>`}
+function baseHead(f){const h=[[f],['Código',1],['Realizado',1],['% do total',1]];if(S.hasMB)h.push(['Meta',1],['Atingimento',1],['Saldo',1]);return h}
+function baseRow(e){return `<tr><td>${esc(e.name)}</td><td class="n">${e.code??'—'}</td><td class="n">${fmt(e.n)}</td><td class="n">${shr(e.n)}</td>${S.hasMB?`<td class="n">${fmt(e.meta)}</td><td class="n">${pct(e.n,e.meta)}</td><td class="n ${e.n-e.meta<0?'neg':''}">${sgn(e.n-e.meta)}</td>`:''}</tr>`}
 function limited(head,rows,lim,id){const all=S.showAll[id];const r=all||rows.length<=lim?rows:rows.slice(0,lim);return table(head,r,'big')+(rows.length>lim?`<p><button class="btn" data-more="${id}">${all?'Mostrar só as '+lim+' maiores':'Ver todas as '+rows.length+' bases'}</button></p>`:'')}
 function bindMore(rr){view.querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{S.showAll[b.dataset.more]=!S.showAll[b.dataset.more];rr()})}
 function renderEmpty(){view.innerHTML=`<div class="empty"><div class="big">📦</div><h1 style="font-size:26px">Acompanhamento da operação</h1><p>Arraste a planilha de <b>inserido em lote</b> do JMS (.xlsx) para a barra lateral — ou em qualquer lugar da página — para montar o painel.</p><p><button class="btn" onclick="$('#file').click()">Escolher planilha</button></p><p class="cap" style="color:#888">Tudo é calculado no seu navegador; nenhum dado é enviado a servidor.</p></div>`}
@@ -453,26 +453,21 @@ function rDist(E){
   const sorted=g.es.slice().sort((a,b)=>b.n-a.n);
   const kp=(t,v,s,c)=>`<div class="kpi" style="--c:${c}"><small>${t}</small><div>${v}</div><span>${s}</span></div>`;
   const sal=g.real-g.meta;
-  view.innerHTML=`<h2 style="margin-top:0">Resumo por grupo</h2>
-  ${table([['Grupo'],['Bases',1],[GH()],['Realizado',1],['% do total',1]].concat(S.hasMB?[['Meta',1],['Atingimento',1],['Saldo',1]]:[]),G.map(x=>`<tr><td>${esc(x.name)}</td><td class="n">${fmt(x.bases)}</td>${gcell(grow(x.hh))}<td class="n">${fmt(x.real)}</td><td class="n">${shr(x.real)}</td>${S.hasMB?`<td class="n">${fmt(x.meta)}</td><td class="n">${pct(x.real,x.meta)}</td><td class="n">${sgn(x.real-x.meta)}</td>`:''}</tr>`),'big')}
-  <div class="panel" style="margin-top:14px"><div class="pb" id="cG"></div></div>
-  <div class="cap" style="color:#888;margin-top:14px;font-size:11px">O grupo 'Sem grupo' reúne bases com pedidos/meta que não aparecem na aba 'Distribuição de bases'.</div>
-  <h2 style="font-size:16px;margin:18px 0 0">Resultado de cada grupo</h2>
+  view.innerHTML=`<h2 style="margin-top:0">Resultado de cada grupo</h2>
   <div class="tabs">${G.map((x,i)=>`<button class="${i===S.gtab?'on':''}" data-i="${i}">${esc(x.name)}</button>`).join('')}</div>
-  <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">${kp('Realizado',fmt(g.real),'pedidos expedidos','#e5192f')}${kp('% do total',shr(g.real),'do volume do recorte','var(--bl)')}${kp('Bases ativas',fmt(g.es.filter(e=>e.n>0).length),'de '+fmt(g.bases)+(g.sem?' com pedidos':' cadastradas'),'var(--pu)')}${kp('% cresc. HR',gtxt(grow(g.hh)),S.hL>=1?S.hL+'h vs '+(S.hL-1)+'h':'hora a hora','var(--gr)')}</div>
+  <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">${kp('Realizado',fmt(g.real),'pedidos expedidos','#e5192f')}${kp('% do total',shr(g.real),'do volume do recorte','var(--bl)')}${kp('Bases ativas',fmt(g.es.filter(e=>e.n>0).length),'de '+fmt(g.bases)+(g.sem?' com pedidos':' cadastradas'),'var(--pu)')}</div>
   <div class="panel" style="margin-top:0"><div class="pb" id="cB"></div></div>
   <div style="margin-top:14px">${limited(baseHead('Base'),sorted.map(baseRow),20,'dist')}</div>
   <p><button class="btn" id="dlD">⬇ Baixar distribuição (CSV)</button></p>
-  <div class="foot">Fonte: ${esc(S.file)} · Gerado em ${stamp()}</div>`;
-  const draw=()=>{$('#cG').innerHTML=vbars(G.map(x=>({n:x.name,real:x.real,meta:x.meta})),Math.max(500,$('#cG').clientWidth),340);
-    const nz=g.hh.map((v,i)=>v?i:-1).filter(i=>i>=0);const hrs=nz.length?Array.from({length:nz[nz.length-1]-nz[0]+1},(_,i)=>nz[0]+i):[];
+  <div class="foot">O grupo 'Sem grupo' reúne bases com pedidos que não aparecem na aba 'Distribuição de bases'. · Fonte: ${esc(S.file)} · Gerado em ${stamp()}</div>`;
+  const draw=()=>{const nz=g.hh.map((v,i)=>v?i:-1).filter(i=>i>=0);const hrs=nz.length?Array.from({length:nz[nz.length-1]-nz[0]+1},(_,i)=>nz[0]+i):[];
     const top=sorted.slice(0,5),rest=sorted.slice(5);
     const ser=top.map((e,i)=>({n:e.name,h:e.hh,c:PAL[i%11],w:1.8}));
     if(rest.length)ser.push({n:`Demais (${rest.length} bases)`,h:sumH(rest),c:'#8a93a6',w:1.6,d:1});
     $('#cB').innerHTML=hrs.length?lineChart(ser,hrs,Math.max(500,$('#cB').clientWidth),340)+legend(ser):'<div class="note">Sem produção por hora neste grupo.</div>'};
   draw();S.redraw=draw;
   view.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{S.gtab=+b.dataset.i;rDist(E)});bindMore(()=>rDist(E));
-  $('#dlD').onclick=()=>dl('distribuicao_de_bases.csv',['Grupo','Base destino','Código','% cresc. HR','Realizado','% do total'],G.flatMap(x=>x.es.slice().sort((a,b)=>b.n-a.n).map(e=>[x.name,e.name,e.code??'',gtxt(grow(e.hh)),e.n,shr(e.n)])));
+  $('#dlD').onclick=()=>dl('distribuicao_de_bases.csv',['Grupo','Base destino','Código','Realizado','% do total'],G.flatMap(x=>x.es.slice().sort((a,b)=>b.n-a.n).map(e=>[x.name,e.name,e.code??'',e.n,shr(e.n)])));
 }
 
 function rRel(E){
@@ -481,8 +476,8 @@ function rRel(E){
    ['Dados filtrados (registro a registro)',`${fmt(rows.length)} linhas`,()=>dl('dados_filtrados.csv',['Pedido','Lote','Hora','Digitalizador','Base destino','Código','Cliente','Peso faturado'],rows.map(r=>[r.p,r.l,r.h<0?'':r.h,r.d,r.b,r.c??'',r.cli,r.w]))],
    ['Produção por hora',`${H.filter(Boolean).length} horas`,()=>dl('producao_por_hora.csv',['Hora','Pedidos'],H.map((v,i)=>[i,v]).filter(x=>x[1]))],
    ['Ranking de digitalizadores',`${Object.keys(M).length} digitalizadores`,()=>dl('ranking_digitalizadores.csv',['Digitalizador','Pedidos'],Object.entries(M).sort((a,b)=>b[1].t-a[1].t).map(([o,v])=>[o,v.t]))],
-   ['Controle de metas por base destino',`${es.length} bases`,()=>dl('metas_por_base.csv',['Base destino','Código','% cresc. HR','Realizado','% do total'],es.map(e=>[e.name,e.code??'',gtxt(grow(e.hh)),e.n,shr(e.n)]))],
-   ['Resumo por grupo',`${G.length} grupos`,()=>dl('resumo_por_grupo.csv',['Grupo','Bases','% cresc. HR','Realizado','% do total'],G.map(x=>[x.name,x.bases,gtxt(grow(x.hh)),x.real,shr(x.real)]))]];
+   ['Controle de metas por base destino',`${es.length} bases`,()=>dl('metas_por_base.csv',['Base destino','Código','Realizado','% do total'],es.map(e=>[e.name,e.code??'',e.n,shr(e.n)]))],
+   ['Resumo por grupo',`${G.length} grupos`,()=>dl('resumo_por_grupo.csv',['Grupo','Bases','Realizado','% do total'],G.map(x=>[x.name,x.bases,x.real,shr(x.real)]))]];
   view.innerHTML=`<h1>Relatórios</h1><div class="cap">${srcline()}</div><div class="tw big"><table><thead><tr><th>Relatório</th><th>Conteúdo</th><th></th></tr></thead><tbody>${items.map((x,i)=>`<tr><td>${x[0]}</td><td>${x[1]}</td><td class="n"><button class="btn" data-i="${i}">⬇ Baixar CSV</button></td></tr>`).join('')}</tbody></table></div><div class="foot">Os relatórios respeitam os filtros da barra lateral.</div>`;
   view.querySelectorAll('button[data-i]').forEach(b=>b.onclick=items[+b.dataset.i][2]);
 }
