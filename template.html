@@ -444,7 +444,7 @@ function rDist(E){
   const draw=()=>{$('#cG').innerHTML=vbars(G.map(x=>({n:x.name,real:x.real,meta:x.meta})),Math.max(500,$('#cG').clientWidth),340);
     const nz=g.hh.map((v,i)=>v?i:-1).filter(i=>i>=0);const hrs=nz.length?Array.from({length:nz[nz.length-1]-nz[0]+1},(_,i)=>nz[0]+i):[];
     const top=sorted.slice(0,10),rest=sorted.slice(10);
-    const ser=[{n:'Total do grupo',h:g.hh,c:'#e5192f',w:3.2},...top.map((e,i)=>({n:e.name,h:e.hh,c:PAL[1+i%10],w:1.6}))];
+    const ser=top.map((e,i)=>({n:e.name,h:e.hh,c:PAL[i%11],w:1.8}));
     if(rest.length)ser.push({n:`Demais (${rest.length} bases)`,h:sumH(rest),c:'#8a93a6',w:1.6,d:1});
     $('#cB').innerHTML=hrs.length?lineChart(ser,hrs,Math.max(500,$('#cB').clientWidth),340)+legend(ser):'<div class="note">Sem produção por hora neste grupo.</div>'};
   draw();S.redraw=draw;
