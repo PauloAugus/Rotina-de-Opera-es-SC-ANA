@@ -3,14 +3,19 @@
 uso: python3 build.py <inserido_em_lote.xlsx> <referencias.xlsx> <saida index.html> "<rótulo, ex.: JMS · PA ANA · 02/12/2026>" "<atualizado, ex.: 02/12/2026 às 12h40>" [metas.csv]
 
 referencias.xlsx: abas 'base' (Nome do destino do lote | Código de dois segmentos) e 'Distribuição de bases'.
+--meta-dia=N --meta-rotulo="texto" (opcional): meta total do dia (Troncal do Planejamento).
 metas.csv (opcional): colunas 'codigo;meta' (meta por base, pelo Código de dois segmentos).
 """
 import sys, json, gzip, base64, csv
 from pathlib import Path
 import pandas as pd
 
-lote, ref, out, label, upd = sys.argv[1:6]
-metas = sys.argv[6] if len(sys.argv) > 6 else None
+opts = {a.split('=', 1)[0]: a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--') and '=' in a}
+pos = [a for a in sys.argv[1:] if not (a.startswith('--') and '=' in a)]
+lote, ref, out, label, upd = pos[:5]
+metas = pos[5] if len(pos) > 5 else None
+meta_dia = float(opts.get('--meta-dia', 0))
+meta_rot = opts.get('--meta-rotulo', '')
 
 COLS = ['Número de pedido JMS', 'Número do lote', 'Tempo de digitalização', 'Digitalizador', 'Base Destino', 'Nome do cliente', 'Peso Faturado']
 d = pd.read_excel(lote, dtype=str)
@@ -40,7 +45,7 @@ for sh in x.sheet_names:
     if sh.strip().lower() == 'base' or 'distribui' in sh.lower():
         df = x.parse(sh, header=None, dtype=object).where(lambda t: t.notna(), None)
         sheets[sh] = df.values.tolist()
-payload = json.dumps({'label': label, 'updated': upd, 'sheets': sheets}, ensure_ascii=False, separators=(',', ':'), default=str)
+payload = json.dumps({'label': label, 'updated': upd, 'metaDia': meta_dia, 'metaRot': meta_rot, 'sheets': sheets}, ensure_ascii=False, separators=(',', ':'), default=str)
 b64 = base64.b64encode(gzip.compress(payload.encode('utf-8'), 9)).decode()
 tpl = (Path(__file__).parent / 'template.html').read_text(encoding='utf-8')
 Path(out).write_text(tpl.replace('__EMBED__', b64), encoding='utf-8')

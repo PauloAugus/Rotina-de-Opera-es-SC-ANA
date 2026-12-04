@@ -355,14 +355,14 @@ function hourData(rows){const h=Array(24).fill(0);rows.forEach(r=>{if(r.h>=0)h[r
 function opMatrix(rows){const M={};rows.forEach(r=>{const o=M[r.d]||(M[r.d]={h:{},t:0});o.t++;if(r.h>=0)o.h[r.h]=(o.h[r.h]||0)+1});return M}
 
 function rDash(E){
-  const rows=S.cur,ins=rows.length,meta=[...E.values()].reduce((a,e)=>a+e.meta,0),peso=rows.reduce((a,r)=>a+r.w,0),M=opMatrix(rows),ops=Object.keys(M).sort((a,b)=>M[b].t-M[a].t),nd=ops.filter(o=>o!=='(sem digitalizador)').length;
+  const rows=S.cur,ins=rows.length,mB=[...E.values()].reduce((a,e)=>a+e.meta,0),useDia=!S.f.base&&!mB&&S.metaDia>0,meta=useDia?S.metaDia:mB,peso=rows.reduce((a,r)=>a+r.w,0),M=opMatrix(rows),ops=Object.keys(M).sort((a,b)=>M[b].t-M[a].t),nd=ops.filter(o=>o!=='(sem digitalizador)').length;
   const H=hourData(rows),hours=H.map((v,i)=>v?i:-1).filter(i=>i>=0),saldo=ins-meta,p=meta>0?ins/meta:0;
   S.M=M;S.ops=ops;S.hours=hours;
   const top=ops.slice(0,3);
   view.innerHTML=`<h1>Acompanhamento da operação</h1><div class="cap">${srcline()}</div>
   <div class="kpis">
    <div class="kpi" style="--c:var(--or)"><small>Inserido em lote</small><div>${fmt(ins)}</div><span>expedição</span></div>
-   <div class="kpi" style="--c:var(--bl)"><small>Meta</small><div>${fmt(meta)}</div><span>Coluna 'meta' da planilha</span></div>
+   <div class="kpi" style="--c:var(--bl)"><small>Meta</small><div>${fmt(meta)}</div><span>${useDia?esc(S.metaRot):"Coluna 'meta' da planilha"}</span></div>
    <div class="kpi" style="--c:var(--ye)"><small>Atingimento</small><div>${meta>0?fmt1(p*100)+'%':'0,0%'}</div><span>inserido / meta</span></div>
    <div class="kpi" style="--c:var(--pu)"><small>Digitalizadores</small><div>${fmt(nd)}</div><span>todos identificados</span></div>
    <div class="kpi" style="--c:var(--gr)"><small>Peso faturado (kg)</small><div>${fmt(peso)}</div><span>total do recorte</span></div>
@@ -467,7 +467,7 @@ addEventListener('DOMContentLoaded',async()=>{
   try{
     const bin=Uint8Array.from(atob(el.textContent.trim()),c=>c.charCodeAt(0));
     const txt=await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
-    const E=JSON.parse(txt);S.wb=E.sheets;S.file=E.label;S.size=0;S.embed=E.updated;prep();
+    const E=JSON.parse(txt);S.wb=E.sheets;S.file=E.label;S.size=0;S.embed=E.updated;S.metaDia=E.metaDia||0;S.metaRot=E.metaRot||'';prep();
   }catch(e){console.error(e)}
   ld.classList.remove('on');render();
 });
