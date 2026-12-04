@@ -402,7 +402,7 @@ function rDash(E){
   const rows=S.cur,ins=rows.length,mB=[...E.values()].reduce((a,e)=>a+e.meta,0),useDia=!S.f.base&&!mB&&S.metaDia>0,meta=useDia?S.metaDia:mB,peso=rows.reduce((a,r)=>a+r.w,0),M=opMatrix(rows),allOps=Object.keys(M).sort((a,b)=>M[b].t-M[a].t),EQ=o=>/\(sem digitalizador\)/i.test(o),ops=allOps.filter(o=>!EQ(o)),eqN=allOps.filter(EQ).reduce((a,o)=>a+M[o].t,0),nd=ops.length;
   const H=hourData(rows),hours=H.map((v,i)=>v?i:-1).filter(i=>i>=0),saldo=ins-meta,p=meta>0?ins/meta:0;
   S.M=M;S.ops=ops;S.hours=hours;const hv=ops.slice(0,15),rk=ops.filter(o=>!/equipamento|bipagem/i.test(o));
-  const top=ops.slice(0,3);
+  const top=rk.slice(0,3);
   view.innerHTML=`<h1>Acompanhamento da operação</h1><div class="cap">${srcline()}</div>
   <div class="kpis">
    <div class="kpi" style="--c:var(--or)"><small>Inserido em lote</small><div>${fmt(ins)}</div><span>expedição</span></div>
