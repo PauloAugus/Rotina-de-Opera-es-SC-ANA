@@ -401,7 +401,7 @@ function insights(rows,E,H,M,ops,eqN){
 function rDash(E){
   const rows=S.cur,ins=rows.length,mB=[...E.values()].reduce((a,e)=>a+e.meta,0),useDia=!S.f.base&&!mB&&S.metaDia>0,meta=useDia?S.metaDia:mB,peso=rows.reduce((a,r)=>a+r.w,0),M=opMatrix(rows),allOps=Object.keys(M).sort((a,b)=>M[b].t-M[a].t),EQ=o=>/\(sem digitalizador\)/i.test(o),ops=allOps.filter(o=>!EQ(o)),eqN=allOps.filter(EQ).reduce((a,o)=>a+M[o].t,0),nd=ops.length;
   const H=hourData(rows),hours=H.map((v,i)=>v?i:-1).filter(i=>i>=0),saldo=ins-meta,p=meta>0?ins/meta:0;
-  S.M=M;S.ops=ops;S.hours=hours;const hv=ops.slice(0,15),rk=ops.filter(o=>!/equipamento|bipagem/i.test(o));
+  S.M=M;S.ops=ops;S.hours=hours;const rk=ops.filter(o=>!/equipamento|bipagem/i.test(o)),hv=rk.slice(0,15),eqo=allOps.filter(o=>/equipamento|bipagem/i.test(o)),eqh=hours.filter(h=>eqo.some(o=>M[o].h[h]));
   const top=rk.slice(0,3);
   view.innerHTML=`<h1>Acompanhamento da operação</h1><div class="cap">${srcline()}</div>
   <div class="kpis">
@@ -417,16 +417,19 @@ function rDash(E){
      <div class="mrows"><div class="r">Pedidos Expedidos:<b>${fmt(ins)}</b></div><div class="r">Meta Total:<b>${fmt(meta)}</b></div><div class="r">Saldo da meta:<b class="${saldo<0?'neg':'pos'}">${sgn(saldo)}</b></div></div>
      <div style="font-size:11px;margin:10px 4px 0">Progresso · ${fmt(ins)} / ${fmt(meta)}</div><div class="prog"><i style="width:${Math.min(p*100,100)}%"></i></div>`}</div></div>
   </div>
-  <div class="panel" style="margin-top:12px"><h3>Heatmap de produtividade${ops.length>hv.length?' · top '+hv.length+' de '+ops.length+' digitalizadores':''}</h3><div class="pb"><button class="btn" id="bH">🔍 Ampliar heatmap</button><div id="cHeat" style="margin-top:6px"></div></div></div>
+  <div class="panel" style="margin-top:12px"><h3>Heatmap de produtividade${rk.length>hv.length?' · top '+hv.length+' de '+rk.length+' digitalizadores':''}</h3><div class="pb"><button class="btn" id="bH">🔍 Ampliar heatmap</button><div id="cHeat" style="margin-top:6px"></div></div></div>
+  ${eqo.length?`<div class="panel" style="margin-top:12px"><h3>Heatmap de produtividade · Equipamentos</h3><div class="pb"><div id="cEq" style="margin-top:6px"></div><div id="cEqB" style="margin-top:10px"></div></div></div>`:''}
   <div class="panel" style="margin-top:12px"><h3>Ranking de digitalizadores${rk.length>10?' · top 10 de '+rk.length+' pessoas':''}</h3><div class="pb"><button class="btn" id="bR">🔍 Ampliar ranking</button><div id="cRank" style="margin-top:6px"></div></div></div>
   <div class="row3">${top.map((o,i)=>`<div class="pod" style="--c:${['#f5a623','#8aa4c8','#e0903c'][i]}"><small>${['🥇 1º','🥈 2º','🥉 3º'][i]} LUGAR</small><b>${esc(o)}</b><span>${fmt(M[o].t)} pedidos</span></div>`).join('')}</div>`;
   const draw=()=>{const w=Math.max(360,$('#cHora').clientWidth);
     $('#cHora').innerHTML=areaChart(H.map((y,x)=>({x,y})).filter(d=>d.y>0),w);
-    const wh=Math.max(500,$('#cHeat').clientWidth);const hh2=hours.filter(h=>hv.some(o=>M[o].h[h]));$('#cHeat').innerHTML=heatmap(M,hh2,hv,wh,16,ops.length>hv.length?'Subtotal':'Total');
+    const wh=Math.max(500,$('#cHeat').clientWidth);const hh2=hours.filter(h=>hv.some(o=>M[o].h[h]));$('#cHeat').innerHTML=heatmap(M,hh2,hv,wh,16,rk.length>hv.length?'Subtotal':'Total');
+    if(eqo.length){const we=Math.max(500,$('#cEq').clientWidth);$('#cEq').innerHTML=heatmap(M,eqh,eqo,we,22);$('#cEqB').innerHTML=vbars(eqh.map(h=>({n:h+'h',real:eqo.reduce((a,o)=>a+(M[o].h[h]||0),0),meta:0})),we,260)}
+   
     $('#cRank').innerHTML=hbars(rk.slice(0,10).map(o=>({n:o,v:M[o].t})),Math.max(500,$('#cRank').clientWidth),22)};
   draw();S.redraw=draw;
   $('#bP').onclick=()=>modal('Produção por hora',w=>areaChart(H.map((y,x)=>({x,y})).filter(d=>d.y>0),w,520));
-  $('#bH').onclick=()=>modal('Heatmap de produtividade — todos os digitalizadores',w=>heatmap(M,hours,ops,w,20));
+  $('#bH').onclick=()=>modal('Heatmap de produtividade — todos os digitalizadores',w=>heatmap(M,hours,rk,w,20));
   $('#bR').onclick=()=>modal('Ranking de digitalizadores — todos os digitalizadores',w=>hbars(rk.map(o=>({n:o,v:M[o].t})),w,22));
 }
 function modal(t,fn){$('#mt').textContent=t;$('#mask').classList.add('on');const w=Math.max(700,Math.min(innerWidth*.9,1500)-40);$('#mb').innerHTML=fn(w)}
