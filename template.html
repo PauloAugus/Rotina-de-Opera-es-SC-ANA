@@ -418,7 +418,7 @@ function rDash(E){
      <div style="font-size:11px;margin:10px 4px 0">Progresso · ${fmt(ins)} / ${fmt(meta)}</div><div class="prog"><i style="width:${Math.min(p*100,100)}%"></i></div>`}</div></div>
   </div>
   <div class="panel" style="margin-top:12px"><h3>Heatmap de produtividade${rk.length>hv.length?' · top '+hv.length+' de '+rk.length+' digitalizadores':''}</h3><div class="pb"><button class="btn" id="bH">🔍 Ampliar heatmap</button><div id="cHeat" style="margin-top:6px"></div></div></div>
-  ${eqo.length?`<div class="panel" style="margin-top:12px"><h3>Heatmap de produtividade · Equipamentos</h3><div class="pb"><div id="cEq" style="margin-top:6px"></div><div id="cEqB" style="margin-top:10px"></div></div></div>`:''}
+  ${eqo.length?`<div class="panel" style="margin-top:12px"><h3>Heatmap de produtividade · Equipamentos</h3><div class="pb"><button class="btn" id="bE">🔍 Ampliar equipamentos</button><div id="cEq" style="margin-top:6px"></div><div id="cEqB" style="margin-top:10px"></div></div></div>`:''}
   <div class="panel" style="margin-top:12px"><h3>Ranking de digitalizadores${rk.length>10?' · top 10 de '+rk.length+' pessoas':''}</h3><div class="pb"><button class="btn" id="bR">🔍 Ampliar ranking</button><div id="cRank" style="margin-top:6px"></div></div></div>
   <div class="row3">${top.map((o,i)=>`<div class="pod" style="--c:${['#f5a623','#8aa4c8','#e0903c'][i]}"><small>${['🥇 1º','🥈 2º','🥉 3º'][i]} LUGAR</small><b>${esc(o)}</b><span>${fmt(M[o].t)} pedidos</span></div>`).join('')}</div>`;
   const draw=()=>{const w=Math.max(360,$('#cHora').clientWidth);
@@ -430,6 +430,7 @@ function rDash(E){
   draw();S.redraw=draw;
   $('#bP').onclick=()=>modal('Produção por hora',w=>areaChart(H.map((y,x)=>({x,y})).filter(d=>d.y>0),w,520));
   $('#bH').onclick=()=>modal('Heatmap de produtividade — todos os digitalizadores',w=>heatmap(M,hours,rk,w,20));
+  if(eqo.length)$('#bE').onclick=()=>modal('Heatmap de produtividade · Equipamentos',w=>heatmap(M,eqh,eqo,w,26)+'<div style="margin-top:14px">'+vbars(eqh.map(h=>({n:h+'h',real:eqo.reduce((a,o)=>a+(M[o].h[h]||0),0),meta:0})),w,460)+'</div>');
   $('#bR').onclick=()=>modal('Ranking de digitalizadores — todos os digitalizadores',w=>hbars(rk.map(o=>({n:o,v:M[o].t})),w,22));
 }
 function modal(t,fn){$('#mt').textContent=t;$('#mask').classList.add('on');const w=Math.max(700,Math.min(innerWidth*.9,1500)-40);$('#mb').innerHTML=fn(w)}
