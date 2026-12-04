@@ -317,18 +317,18 @@ function hbars(items,W,rowH){ // items:[{n,v}]
     s+=`<text x="${L-6}" y="${y+rowH*.68}" text-anchor="end" font-size="${rowH<14?8:10}" fill="var(--s3)">${esc(it.n.length>34?it.n.slice(0,33)+'…':it.n)}</text><rect x="${L}" y="${y+rowH*.12}" width="${Math.max(w,1)}" height="${rowH*.72}" fill="#5b8fd0"><title>${esc(it.n)}: ${fmt(it.v)}</title></rect><text x="${L+w+4}" y="${y+rowH*.68}" font-size="${rowH<14?7.5:9}" fill="var(--s3)">${fmt(it.v)}</text>`});
   return s+'</svg>';
 }
-function vbars(items,W,H){ // items:[{n,real,meta}]
+function vbars(items,W,H,CL){CL=CL||'#e5192f'; // items:[{n,real,meta}]
   const L=56,R=14,T=34,B=88,max=niceMax(Math.max(1,...items.map(i=>Math.max(i.real,i.meta)))),n=items.length,bw=(W-L-R)/n;
   const ys=v=>T+(1-v/max)*(H-T-B);
   let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">`;
   const hasM=items.some(i=>i.meta>0);
-  s+=(hasM?`<rect x="${L}" y="8" width="10" height="10" fill="#b8c2d3"/><text x="${L+16}" y="17" font-size="10" fill="var(--s2)">Meta</text>`:'')+`<rect x="${L+(hasM?60:0)}" y="8" width="10" height="10" fill="#e5192f"/><text x="${L+(hasM?76:16)}" y="17" font-size="10" fill="var(--s2)">Realizado</text>`;
+  s+=(hasM?`<rect x="${L}" y="8" width="10" height="10" fill="#b8c2d3"/><text x="${L+16}" y="17" font-size="10" fill="var(--s2)">Meta</text>`:'')+`<rect x="${L+(hasM?60:0)}" y="8" width="10" height="10" fill="${CL}"/><text x="${L+(hasM?76:16)}" y="17" font-size="10" fill="var(--s2)">Realizado</text>`;
   for(let i=0;i<=4;i++){const v=max*i/4,y=ys(v);s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="var(--g1)"/><text x="${L-8}" y="${y+3}" text-anchor="end" font-size="9" fill="var(--s1)">${max>=10000?fmt(v/1000)+'k':fmt(v)}</text>`}
   s+=`<text transform="translate(12 ${(T+H-B)/2}) rotate(-90)" text-anchor="middle" font-size="11" fill="var(--s2)">Pedidos</text>`;
   const g=Math.min(bw*.62,70);
   items.forEach((it,i)=>{const cx=L+bw*(i+.5),yr=ys(it.real),ym=ys(it.meta);
     if(it.meta>0)s+=`<rect x="${cx-g/2-0}" y="${ym}" width="${g*.5}" height="${H-B-ym}" fill="#b8c2d3"><title>Meta: ${fmt(it.meta)}</title></rect>`;
-    s+=`<rect x="${it.meta>0?cx:cx-g/2}" y="${yr}" width="${it.meta>0?g*.5:g}" height="${Math.max(H-B-yr,0)}" fill="#e5192f"><title>${esc(it.n)}: ${fmt(it.real)}</title></rect><text x="${cx}" y="${yr-4}" text-anchor="middle" font-size="9" fill="var(--s2)">${hasM?(it.meta>0?fmt(it.meta):'—'):fmt(it.real)}</text>`;
+    s+=`<rect x="${it.meta>0?cx:cx-g/2}" y="${yr}" width="${it.meta>0?g*.5:g}" height="${Math.max(H-B-yr,0)}" fill="${CL}"><title>${esc(it.n)}: ${fmt(it.real)}</title></rect><text x="${cx}" y="${yr-4}" text-anchor="middle" font-size="9" fill="var(--s2)">${hasM?(it.meta>0?fmt(it.meta):'—'):fmt(it.real)}</text>`;
     s+=`<text transform="translate(${cx} ${H-B+10}) rotate(-35)" text-anchor="end" font-size="9" fill="var(--s2)">${esc(it.n.length>22?it.n.slice(0,21)+'…':it.n)}</text>`});
   return s+'</svg>';
 }
@@ -418,19 +418,21 @@ function rDash(E){
      <div style="font-size:11px;margin:10px 4px 0">Progresso · ${fmt(ins)} / ${fmt(meta)}</div><div class="prog"><i style="width:${Math.min(p*100,100)}%"></i></div>`}</div></div>
   </div>
   <div class="panel" style="margin-top:12px"><h3>Heatmap de produtividade${rk.length>hv.length?' · top '+hv.length+' de '+rk.length+' digitalizadores':''}</h3><div class="pb"><button class="btn" id="bH">🔍 Ampliar heatmap</button><div id="cHeat" style="margin-top:6px"></div></div></div>
-  ${eqo.length?`<div class="panel" style="margin-top:12px"><h3>Heatmap de produtividade · Equipamentos</h3><div class="pb"><button class="btn" id="bE">🔍 Ampliar equipamentos</button><div id="cEq" style="margin-top:6px"></div><div id="cEqB" style="margin-top:10px"></div></div></div>`:''}
+  ${eqo.length?`<div class="panel" style="margin-top:12px"><h3>Heatmap de produtividade · Equipamentos</h3><div class="pb"><button class="btn" id="bE">🔍 Ampliar equipamentos</button><button class="btn" id="bE">🔍 Ampliar</button><div id="cEq" style="margin-top:6px"></div></div></div>`:''}
   <div class="panel" style="margin-top:12px"><h3>Ranking de digitalizadores${rk.length>10?' · top 10 de '+rk.length+' pessoas':''}</h3><div class="pb"><button class="btn" id="bR">🔍 Ampliar ranking</button><div id="cRank" style="margin-top:6px"></div></div></div>
   <div class="row3">${top.map((o,i)=>`<div class="pod" style="--c:${['#f5a623','#8aa4c8','#e0903c'][i]}"><small>${['🥇 1º','🥈 2º','🥉 3º'][i]} LUGAR</small><b>${esc(o)}</b><span>${fmt(M[o].t)} pedidos</span></div>`).join('')}</div>`;
+  const EQD=(w,rh,bh)=>heatmap(M,eqh,eqo,w,rh)+'<div style="margin-top:10px">'+vbars(eqh.map(h=>({n:h+'h',real:eqo.reduce((a,o)=>a+(M[o].h[h]||0),0),meta:0})),w,bh,'#6f9fd8')+'</div>';
   const draw=()=>{const w=Math.max(360,$('#cHora').clientWidth);
     $('#cHora').innerHTML=areaChart(H.map((y,x)=>({x,y})).filter(d=>d.y>0),w);
     const wh=Math.max(500,$('#cHeat').clientWidth);const hh2=hours.filter(h=>hv.some(o=>M[o].h[h]));$('#cHeat').innerHTML=heatmap(M,hh2,hv,wh,16,rk.length>hv.length?'Subtotal':'Total');
-    if(eqo.length){const we=Math.max(500,$('#cEq').clientWidth);$('#cEq').innerHTML=heatmap(M,eqh,eqo,we,22);$('#cEqB').innerHTML=vbars(eqh.map(h=>({n:h+'h',real:eqo.reduce((a,o)=>a+(M[o].h[h]||0),0),meta:0})),we,260)}
+    if(eqo.length){const we=Math.max(500,$('#cEq').clientWidth);$('#cEq').innerHTML=EQD(we,22,260)}
    
     $('#cRank').innerHTML=hbars(rk.slice(0,10).map(o=>({n:o,v:M[o].t})),Math.max(500,$('#cRank').clientWidth),22)};
   draw();S.redraw=draw;
   $('#bP').onclick=()=>modal('Produção por hora',w=>areaChart(H.map((y,x)=>({x,y})).filter(d=>d.y>0),w,520));
   $('#bH').onclick=()=>modal('Heatmap de produtividade — todos os digitalizadores',w=>heatmap(M,hours,rk,w,20));
   if(eqo.length)$('#bE').onclick=()=>modal('Heatmap de produtividade · Equipamentos',w=>heatmap(M,eqh,eqo,w,26)+'<div style="margin-top:14px">'+vbars(eqh.map(h=>({n:h+'h',real:eqo.reduce((a,o)=>a+(M[o].h[h]||0),0),meta:0})),w,460)+'</div>');
+  if($('#bE'))$('#bE').onclick=()=>modal('Heatmap de produtividade · Equipamentos',w=>EQD(w,28,420));
   $('#bR').onclick=()=>modal('Ranking de digitalizadores — todos os digitalizadores',w=>hbars(rk.map(o=>({n:o,v:M[o].t})),w,22));
 }
 function modal(t,fn){$('#mt').textContent=t;$('#mask').classList.add('on');const w=Math.max(700,Math.min(innerWidth*.9,1500)-40);$('#mb').innerHTML=fn(w)}
