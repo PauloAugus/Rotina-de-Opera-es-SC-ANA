@@ -74,6 +74,12 @@ td.n,th.n{text-align:right}
 .empty{max-width:640px;margin:90px auto;text-align:center;color:var(--mut)}
 .empty .big{font-size:46px}
 .foot{font-size:11px;color:#8a90a0;margin-top:22px}
+.g-hit{cursor:pointer}svg [data-qi]:hover circle:last-child,svg [data-qi]:hover rect:last-of-type{filter:brightness(.85)}
+#drill{position:fixed;left:0;right:0;bottom:0;z-index:70;background:var(--card);border-top:3px solid var(--red);box-shadow:0 -6px 24px #0004;max-height:46vh;display:none;flex-direction:column}
+#drill.on{display:flex}body.dr-on main{padding-bottom:48vh}
+#drill .dh{display:flex;gap:10px;align-items:center;padding:8px 14px;flex-wrap:wrap}#drill .dh b{font-size:14px}#drill .dh span{color:var(--mut);font-size:12px;flex:1}
+#drill input{border:1px solid var(--g2);background:var(--inp);color:var(--txt);border-radius:6px;padding:5px 8px;font-size:12.5px;min-width:200px}
+#db{overflow:auto;padding:0 14px 10px}#db table{font-size:12px}#db .tag{background:#e8f0fb;color:#2f6fd0;border-radius:4px;padding:1px 6px;font-size:10.5px;margin-left:6px}
 .mask{position:fixed;inset:0;background:#0007;z-index:50;display:none;align-items:center;justify-content:center;padding:24px}
 .mask.on{display:flex}.dlg{background:var(--card);border-radius:10px;max-width:96vw;max-height:92vh;overflow:auto;padding:16px 18px;min-width:70vw}
 .dlg h3{margin:0 0 10px;font-size:16px;display:flex;justify-content:space-between}
@@ -120,6 +126,7 @@ body.dark .pos{color:#4ade80}body.dark .neg{color:#f87171}body.dark select,body.
   <div class="menu" id="menu"><b>Tema</b><label><input type="radio" name="th" value="system">System</label><label><input type="radio" name="th" value="light">Light</label><label><input type="radio" name="th" value="dark">Dark</label></div>
 </div><div class="content" id="view"></div></main>
 </div>
+<div id="drill"><div class="dh"><b id="dt"></b><span id="dn"></span><input id="dq" placeholder="Buscar pedido, lote, base…"><button class="btn" id="dd">⬇ CSV</button><button class="btn" id="dx">Fechar ✕</button></div><div id="db"></div></div>
 <div class="mask" id="mask"><div class="dlg"><h3><span id="mt"></span><button class="btn" id="mx">Fechar ✕</button></h3><div id="mb"></div></div></div>
 <div class="load" id="load">Lendo planilha…</div>
 
@@ -212,6 +219,10 @@ function prep(){
   S.groups.forEach(g=>g.codes=[...g.codes]);
   loadRel();
 }
+function fmtT(t){if(t==null||t==='')return '';
+  if(typeof t==='number'){const ms=Math.round((t-25569)*864e5),d=new Date(ms),z=n=>String(n).padStart(2,'0');return `${z(d.getUTCDate())}/${z(d.getUTCMonth()+1)}/${d.getUTCFullYear()} ${z(d.getUTCHours())}:${z(d.getUTCMinutes())}:${z(d.getUTCSeconds())}`}
+  const m=/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)/.exec(String(t));return m?`${m[3]}/${m[2]}/${m[1]} ${m[4]}`:String(t)}
+const QR=[];const qa=q=>`data-qi="${QR.push(q)-1}" style="cursor:pointer"`;
 function loadRel(){
   const sh=S.wb[S.rel]||[];const H=(sh[0]||[]).map(x=>String(x??''));
   const find=(...p)=>{for(const q of p){const i=H.findIndex(h=>h.trim().toLowerCase()===q);if(i>=0)return i}return -1};
@@ -224,7 +235,7 @@ function loadRel(){
     if(typeof t==='number')h=Math.floor(((t%1)+1)%1*24+1e-9);else if(t){const m=/(\d{1,2}):\d{2}/.exec(String(t));if(m)h=+m[1]}
     let cli='';for(const i of iCli){if(r[i]){cli=String(r[i]);break}}
     const bn=String(r[iBase]??'').trim();const code=S.base[key(bn)];
-    rows.push({p:String(r[iPed]),l:String(r[iLote]??''),h,d:String(r[iDig]??'').trim()||'(sem digitalizador)',b:bn,c:Number.isFinite(code)?code:null,cli,w:parseFloat(r[iPeso])||0,m:iMeta>=0?(parseFloat(r[iMeta])||0):0});
+    rows.push({p:String(r[iPed]),l:String(r[iLote]??''),t:fmtT(r[iT]),h,d:String(r[iDig]??'').trim()||'(sem digitalizador)',b:bn,c:Number.isFinite(code)?code:null,cli,w:parseFloat(r[iPeso])||0,m:iMeta>=0?(parseFloat(r[iMeta])||0):0});
   }
   S.rows=rows;
   // filtros da barra lateral
@@ -273,7 +284,7 @@ function lineChart(series,hours,W,H){ // series:[{n,h:[24],c,w}]
   o+=`<text transform="translate(12 ${(T+H-B)/2}) rotate(-90)" text-anchor="middle" font-size="11" fill="var(--s2)">Pedidos</text>`;
   for(const s of series){const pts=hours.map(h=>xs(h)+','+ys(s.h[h])).join(' ');
     o+=`<polyline points="${pts}" fill="none" stroke="${s.c}" stroke-width="${s.w||1.8}" ${s.d?'stroke-dasharray="5 3"':''} stroke-linejoin="round"/>`;
-    hours.forEach(h=>o+=`<circle cx="${xs(h)}" cy="${ys(s.h[h])}" r="${s.w>2?3:2.2}" fill="${s.c}"><title>${esc(s.n)} · ${h}h: ${fmt(s.h[h])}</title></circle>`)}
+    hours.forEach(h=>o+=`<g ${qa({...(s.q||{}),h,title:s.n+' · '+h+'h'})}><circle cx="${xs(h)}" cy="${ys(s.h[h])}" r="9" fill="transparent"/><circle cx="${xs(h)}" cy="${ys(s.h[h])}" r="${s.w>2?3:2.2}" fill="${s.c}"><title>${esc(s.n)} · ${h}h: ${fmt(s.h[h])} — clique para ver os pedidos</title></circle></g>`)}
   return o+'</svg>';
 }
 function legend(series){return '<div style="display:flex;flex-wrap:wrap;gap:6px 16px;padding:2px 8px 8px;font-size:11px;color:var(--mut)">'+series.map(s=>`<span style="white-space:nowrap"><i style="display:inline-block;width:14px;height:3px;background:${s.c};vertical-align:middle;margin-right:5px"></i>${esc(s.n.length>30?s.n.slice(0,29)+'…':s.n)}</span>`).join('')+'</div>'}
@@ -297,7 +308,7 @@ function areaChart(data,W,H0){ // data: [{x,y}]
   s+=`<text x="${(L+W-R)/2}" y="${H-8}" text-anchor="middle" font-size="11" fill="var(--s2)">Hora</text><text transform="translate(12 ${(T+H-B)/2}) rotate(-90)" text-anchor="middle" font-size="11" fill="var(--s2)">Volume</text>`;
   if(data.length){const pts=data.map(d=>xs(d)+','+ys(d.y)).join(' ');
     s+=`<polygon points="${xs(data[0])},${ys(0)} ${pts} ${xs(data[data.length-1])},${ys(0)}" fill="#7c5cd6" fill-opacity=".15"/><polyline points="${pts}" fill="none" stroke="#7c5cd6" stroke-width="2"/>`;
-    for(const d of data)s+=`<circle cx="${xs(d)}" cy="${ys(d.y)}" r="2.6" fill="#7c5cd6"><title>${d.x}h: ${fmt(d.y)}</title></circle>`}
+    for(const d of data)s+=`<g ${qa({h:d.x,title:'Produção às '+d.x+'h'})}><circle cx="${xs(d)}" cy="${ys(d.y)}" r="10" fill="transparent"/><circle cx="${xs(d)}" cy="${ys(d.y)}" r="2.8" fill="#7c5cd6"><title>${d.x}h: ${fmt(d.y)} — clique para ver os pedidos</title></circle></g>`}
   return s+'</svg>';
 }
 function gauge(p){
@@ -314,7 +325,7 @@ function hbars(items,W,rowH){ // items:[{n,v}]
   for(let i=0;i<=4;i++){const x=L+(W-L-R)*i/4;s+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${H-B}" stroke="var(--g2)"/><text x="${x}" y="${H-B+13}" text-anchor="middle" font-size="9" fill="var(--s1)">${fmt(max*i/4)}</text>`}
   s+=`<text x="${(L+W-R)/2}" y="${H-6}" text-anchor="middle" font-size="10" fill="var(--s2)">Pedidos</text>`;
   items.forEach((it,i)=>{const y=T+i*rowH,w=(W-L-R)*it.v/max;
-    s+=`<text x="${L-6}" y="${y+rowH*.68}" text-anchor="end" font-size="${rowH<14?8:10}" fill="var(--s3)">${esc(it.n.length>34?it.n.slice(0,33)+'…':it.n)}</text><rect x="${L}" y="${y+rowH*.12}" width="${Math.max(w,1)}" height="${rowH*.72}" fill="#5b8fd0"><title>${esc(it.n)}: ${fmt(it.v)}</title></rect><text x="${L+w+4}" y="${y+rowH*.68}" font-size="${rowH<14?7.5:9}" fill="var(--s3)">${fmt(it.v)}</text>`});
+    s+=`<g ${it.q?qa({...it.q,title:it.q.title||it.n}):''}><rect x="0" y="${y}" width="${W}" height="${rowH}" fill="transparent"/><text x="${L-6}" y="${y+rowH*.68}" text-anchor="end" font-size="${rowH<14?8:10}" fill="var(--s3)">${esc(it.n.length>34?it.n.slice(0,33)+'…':it.n)}</text><rect x="${L}" y="${y+rowH*.12}" width="${Math.max(w,1)}" height="${rowH*.72}" fill="#5b8fd0"><title>${esc(it.n)}: ${fmt(it.v)} — clique para ver os pedidos</title></rect></g><text x="${L+w+4}" y="${y+rowH*.68}" font-size="${rowH<14?7.5:9}" fill="var(--s3)">${fmt(it.v)}</text>`});
   return s+'</svg>';
 }
 function vbars(items,W,H,CL){CL=CL||'#e5192f'; // items:[{n,real,meta}]
@@ -328,7 +339,7 @@ function vbars(items,W,H,CL){CL=CL||'#e5192f'; // items:[{n,real,meta}]
   const g=Math.min(bw*.62,70);
   items.forEach((it,i)=>{const cx=L+bw*(i+.5),yr=ys(it.real),ym=ys(it.meta);
     if(it.meta>0)s+=`<rect x="${cx-g/2-0}" y="${ym}" width="${g*.5}" height="${H-B-ym}" fill="#b8c2d3"><title>Meta: ${fmt(it.meta)}</title></rect>`;
-    s+=`<rect x="${it.meta>0?cx:cx-g/2}" y="${yr}" width="${it.meta>0?g*.5:g}" height="${Math.max(H-B-yr,0)}" fill="${CL}"><title>${esc(it.n)}: ${fmt(it.real)}</title></rect><text x="${cx}" y="${yr-4}" text-anchor="middle" font-size="9" fill="var(--s2)">${hasM?(it.meta>0?fmt(it.meta):'—'):fmt(it.real)}</text>`;
+    s+=`<g ${it.q?qa({...it.q,title:it.q.title||it.n}):''}><rect x="${cx-bw/2}" y="${T}" width="${bw}" height="${H-B-T}" fill="transparent"/><rect x="${it.meta>0?cx:cx-g/2}" y="${yr}" width="${it.meta>0?g*.5:g}" height="${Math.max(H-B-yr,0)}" fill="${CL}"><title>${esc(it.n)}: ${fmt(it.real)}${it.q?' — clique para ver os pedidos':''}</title></rect></g><text x="${cx}" y="${yr-4}" text-anchor="middle" font-size="9" fill="var(--s2)">${hasM?(it.meta>0?fmt(it.meta):'—'):fmt(it.real)}</text>`;
     s+=`<text transform="translate(${cx} ${H-B+10}) rotate(-35)" text-anchor="end" font-size="9" fill="var(--s2)">${esc(it.n.length>22?it.n.slice(0,21)+'…':it.n)}</text>`});
   return s+'</svg>';
 }
@@ -341,12 +352,12 @@ function heatmap(M,hours,ops,W,rowH,tl){tl=tl||'Total';
   hours.forEach((h,i)=>s+=`<text x="${L+cw*(i+.5)}" y="${Tt-8}" text-anchor="middle" font-size="8.5" fill="var(--s2)">${h}h</text>`);
   s+=`<text x="${W-23}" y="${Tt-8}" text-anchor="middle" font-size="8.5" fill="var(--s2)">Total</text>`;
   ops.forEach((o,r)=>{const y=Tt+r*rowH;
-    s+=`<text x="${L-6}" y="${y+rowH*.65}" text-anchor="end" font-size="${rowH<14?8:10}" fill="var(--s3)">${esc(o.length>32?o.slice(0,31)+'…':o)}</text>`;
+    s+=`<g ${qa({d:o,title:o})}><text x="${L-6}" y="${y+rowH*.65}" text-anchor="end" font-size="${rowH<14?8:10}" fill="var(--s3)">${esc(o.length>32?o.slice(0,31)+'…':o)}</text></g>`;
     hours.forEach((h,i)=>{const v=M[o].h[h];if(!v)return;const c=col(v),dark=v/max>.45;
-      s+=`<rect x="${L+cw*i+.5}" y="${y+.5}" width="${cw-1}" height="${rowH-1}" fill="${c}"><title>${esc(o)} · ${h}h: ${fmt(v)}</title></rect><text x="${L+cw*(i+.5)}" y="${y+rowH*.68}" text-anchor="middle" font-size="${rowH<14?7.5:9}" fill="${dark?'#fff':'#234'}">${fmt(v)}</text>`});
-    s+=`<text x="${W-23}" y="${y+rowH*.68}" text-anchor="middle" font-size="${rowH<14?7.5:9}" fill="var(--s2)">${fmt(M[o].t)}</text>`});
+      s+=`<g ${qa({d:o,h,title:o+' · '+h+'h'})}><rect x="${L+cw*i+.5}" y="${y+.5}" width="${cw-1}" height="${rowH-1}" fill="${c}"><title>${esc(o)} · ${h}h: ${fmt(v)}</title></rect><text x="${L+cw*(i+.5)}" y="${y+rowH*.68}" text-anchor="middle" font-size="${rowH<14?7.5:9}" fill="${dark?'#fff':'#234'}">${fmt(v)}</text></g>`});
+    s+=`<g ${qa({d:o,title:o+' · total'})}><text x="${W-23}" y="${y+rowH*.68}" text-anchor="middle" font-size="${rowH<14?7.5:9}" fill="var(--s2)">${fmt(M[o].t)}</text></g>`});
   const y=Tt+ops.length*rowH;s+=`<text x="${L-6}" y="${y+rowH*.68}" text-anchor="end" font-size="9" fill="#d97706">${tl}</text>`;
-  hours.forEach((h,i)=>s+=`<text x="${L+cw*(i+.5)}" y="${y+rowH*.68}" text-anchor="middle" font-size="${rowH<14?7.5:9}" fill="var(--s2)">${fmt(tot[i])}</text>`);
+  hours.forEach((h,i)=>s+=`<g ${qa({ds:ops,h,title:tl+' · '+h+'h'})}><text x="${L+cw*(i+.5)}" y="${y+rowH*.68}" text-anchor="middle" font-size="${rowH<14?7.5:9}" fill="var(--s2)">${fmt(tot[i])}</text></g>`);
   s+=`<text x="${W-23}" y="${y+rowH*.68}" text-anchor="middle" font-size="9" fill="var(--s2)">${fmt(grand)}</text>`;
   return s+'</svg>';
 }
@@ -367,6 +378,7 @@ function bindMore(rr){view.querySelectorAll('[data-more]').forEach(b=>b.onclick=
 function renderEmpty(){view.innerHTML=`<div class="empty"><div class="big">📦</div><h1 style="font-size:26px">Acompanhamento da operação</h1><p>Arraste a planilha de <b>inserido em lote</b> do JMS (.xlsx) para a barra lateral — ou em qualquer lugar da página — para montar o painel.</p><p><button class="btn" onclick="$('#file').click()">Escolher planilha</button></p><p class="cap" style="color:#888">Tudo é calculado no seu navegador; nenhum dado é enviado a servidor.</p></div>`}
 
 function render(){
+  QR.length=0;
   renderSide();
   if(!S.wb){renderEmpty();return}
   S.cur=visible();S.tot=S.cur.length;S.hL=hrInfo();const E=entities(S.cur);S.E=E;S.hasMB=[...E.values()].some(e=>e.meta>0);S.redraw=null;
@@ -422,18 +434,18 @@ function rDash(E){
   ${eqo.length?`<div class="panel" style="margin-top:12px"><h3>Heatmap de produtividade · Equipamentos</h3><div class="pb"><button class="btn" id="bE">🔍 Ampliar</button><div id="cEq" style="margin-top:6px"></div></div></div>`:''}
   <div class="panel" style="margin-top:12px"><h3>Ranking de digitalizadores${rk.length>10?' · top 10 de '+rk.length+' pessoas':''}</h3><div class="pb"><button class="btn" id="bR">🔍 Ampliar ranking</button><div id="cRank" style="margin-top:6px"></div></div></div>
   <div class="row3">${top.map((o,i)=>`<div class="pod" style="--c:${['#f5a623','#8aa4c8','#e0903c'][i]}"><small>${['🥇 1º','🥈 2º','🥉 3º'][i]} LUGAR</small><b>${esc(o)}</b><span>${fmt(M[o].t)} pedidos</span></div>`).join('')}</div>`;
-  const EQD=(w,rh,bh)=>heatmap(M,eqh,eqo,w,rh)+'<div style="margin-top:10px">'+vbars(eqh.map(h=>({n:h+'h',real:eqo.reduce((a,o)=>a+(M[o].h[h]||0),0),meta:0})),w,bh,'#6f9fd8')+'</div>';
+  const EQD=(w,rh,bh)=>heatmap(M,eqh,eqo,w,rh)+'<div style="margin-top:10px">'+vbars(eqh.map(h=>({n:h+'h',real:eqo.reduce((a,o)=>a+(M[o].h[h]||0),0),meta:0,q:{ds:eqo,h,title:'Equipamentos · '+h+'h'}})),w,bh,'#6f9fd8')+'</div>';
   const draw=()=>{const w=Math.max(360,$('#cHora').clientWidth);
     $('#cHora').innerHTML=areaChart(H.map((y,x)=>({x,y})).filter(d=>d.y>0),w);
     const wh=Math.max(500,$('#cHeat').clientWidth);const hh2=hours.filter(h=>hv.some(o=>M[o].h[h]));$('#cHeat').innerHTML=heatmap(M,hh2,hv,wh,16,rk.length>hv.length?'Subtotal':'Total');
     if(eqo.length){const we=Math.max(500,$('#cEq').clientWidth);$('#cEq').innerHTML=EQD(we,22,260)}
    
-    $('#cRank').innerHTML=hbars(rk.slice(0,10).map(o=>({n:o,v:M[o].t})),Math.max(500,$('#cRank').clientWidth),22)};
+    $('#cRank').innerHTML=hbars(rk.slice(0,10).map(o=>({n:o,v:M[o].t,q:{d:o,title:o}})),Math.max(500,$('#cRank').clientWidth),22)};
   draw();S.redraw=draw;
   $('#bP').onclick=()=>modal('Produção por hora',w=>areaChart(H.map((y,x)=>({x,y})).filter(d=>d.y>0),w,520));
   $('#bH').onclick=()=>modal('Heatmap de produtividade — todos os digitalizadores',w=>heatmap(M,hours,rk,w,20));
   if($('#bE'))$('#bE').onclick=()=>modal('Heatmap de produtividade · Equipamentos',w=>EQD(w,28,420));
-  $('#bR').onclick=()=>modal('Ranking de digitalizadores — todos os digitalizadores',w=>hbars(rk.map(o=>({n:o,v:M[o].t})),w,22));
+  $('#bR').onclick=()=>modal('Ranking de digitalizadores — todos os digitalizadores',w=>hbars(rk.map(o=>({n:o,v:M[o].t,q:{d:o,title:o}})),w,22));
 }
 function trucksPanel(){const T=S.trucks||[];if(!T.length)return'';
   const cl={'Concluída':'#1a9d57','Em andamento':'#e08a00','Em trânsito':'#2f6fd0','Chegou · sem bipes':'#7a58d6'},n=k=>T.filter(t=>t.status===k).length;
@@ -442,6 +454,22 @@ function trucksPanel(){const T=S.trucks||[];if(!T.length)return'';
   return `<div class="panel" style="margin-top:12px"><h3>Carretas da Troncal · ${T.length} IDs</h3><div class="pb">
    <div style="font-size:12px;margin:2px 0 10px">${Object.keys(cl).filter(k=>n(k)).map(chip).join('')}<span style="color:var(--mut)">Pedidos mãe recebidos: <b>${fmt(sr(T))}</b> de <b>${fmt(sm(T))}</b>${S.trucksAt?' · '+esc(S.trucksAt):''}</span></div>
    <div style="overflow:auto"><table style="font-size:12px"><thead><tr><th>ID</th><th>Placa</th><th>Transportadora</th><th>Rota</th><th>Previsão</th><th style="text-align:right">Pedidos mãe</th><th style="text-align:right">Recebidos</th><th style="min-width:130px">Avanço</th><th>Status</th></tr></thead><tbody>${T.map(t=>{const p=t.mae?Math.min(t.rec/t.mae,1):0;return`<tr><td>${esc(t.id)}</td><td><b>${esc(t.placa)}</b></td><td>${esc(t.transp)}</td><td>${esc(t.rota)}</td><td>${esc(t.prev)}</td><td style="text-align:right">${fmt(t.mae)}</td><td style="text-align:right">${fmt(t.rec)}</td><td><div class="prog" style="margin:0"><i style="width:${p*100}%;background:${cl[t.status]}"></i></div><small style="color:var(--mut)">${fmt1(p*100)}%${t.fim?' · último bipe '+esc(t.fim):''}</small></td><td><b style="color:${cl[t.status]}">${esc(t.status)}</b></td></tr>`}).join('')}</tbody></table></div></div></div>`}
+let DR=null;
+function qrows(q){const ks=q.ks&&new Set(q.ks),ds=q.ds&&new Set(q.ds);
+  return S.cur.filter(r=>(q.h==null||r.h===q.h)&&(!q.d||r.d===q.d)&&(!ds||ds.has(r.d))&&(!ks||ks.has(entKey(r))));}
+function drawDrill(){if(!DR)return;const f=($('#dq').value||'').trim().toLowerCase();
+  let rs=DR.rows;if(f)rs=rs.filter(r=>(r.p+' '+r.l+' '+r.b+' '+r.d+' '+r.t).toLowerCase().includes(f));
+  const lim=DR.lim,sh=rs.slice(0,lim),eq=/equipamento|bipagem/i;
+  $('#dn').textContent=`${fmt(rs.length)} pedido${rs.length===1?'':'s'}${f?' (filtrado de '+fmt(DR.rows.length)+')':''} · ${new Set(rs.map(r=>r.l)).size} lote(s) · ${new Set(rs.map(r=>r.d)).size} digitalizador(es)/equipamento(s)`;
+  $('#db').innerHTML=table([['Pedido'],['Lote'],['Base destino'],['Cód.',1],['Digitalizador / Equipamento'],['Data / hora']],sh.map(r=>`<tr><td>${esc(r.p)}</td><td>${esc(r.l)}</td><td>${esc(r.b)}</td><td class="n">${r.c??'—'}</td><td>${esc(r.d)}${eq.test(r.d)?'<span class="tag">equipamento</span>':''}</td><td>${esc(r.t)}</td></tr>`))+(rs.length>lim?`<p><button class="btn" id="dm">Mostrar mais ${fmt(Math.min(300,rs.length-lim))}</button> <span style="color:var(--mut);font-size:12px">exibindo ${fmt(lim)} de ${fmt(rs.length)}</span></p>`:'');
+  const m=$('#dm');if(m)m.onclick=()=>{DR.lim+=300;drawDrill()};}
+function openDrill(q){const rows=qrows(q).sort((a,b)=>a.t<b.t?1:a.t>b.t?-1:0);DR={q,rows,lim:200,title:q.title||'Detalhe'};
+  $('#dt').textContent=DR.title;$('#dq').value='';$('#drill').classList.add('on');document.body.classList.add('dr-on');drawDrill()}
+$('#dx').onclick=()=>{$('#drill').classList.remove('on');document.body.classList.remove('dr-on');DR=null};
+$('#dq').oninput=()=>{if(DR){DR.lim=200;drawDrill()}};
+$('#dd').onclick=()=>{if(!DR)return;const f=($('#dq').value||'').trim().toLowerCase();const rs=f?DR.rows.filter(r=>(r.p+' '+r.l+' '+r.b+' '+r.d+' '+r.t).toLowerCase().includes(f)):DR.rows;dl('detalhe_pedidos.csv',['Pedido','Lote','Base destino','Código','Digitalizador/Equipamento','Data/hora'],rs.map(r=>[r.p,r.l,r.b,r.c??'',r.d,r.t]))};
+document.addEventListener('click',e=>{const g=e.target.closest&&e.target.closest('[data-qi]');if(g&&QR[+g.dataset.qi])openDrill(QR[+g.dataset.qi])});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&DR)$('#dx').click()});
 function modal(t,fn){$('#mt').textContent=t;$('#mask').classList.add('on');const w=Math.max(700,Math.min(innerWidth*.9,1500)-40);$('#mb').innerHTML=fn(w)}
 $('#mx').onclick=()=>$('#mask').classList.remove('on');$('#mask').onclick=e=>{if(e.target.id==='mask')$('#mask').classList.remove('on')};
 
@@ -475,8 +503,8 @@ function rDist(E){
   <div class="foot">O grupo 'Sem grupo' reúne bases com pedidos que não aparecem na aba 'Distribuição de bases'. · Fonte: ${esc(S.file)} · Gerado em ${stamp()}</div>`;
   const draw=()=>{const nz=g.hh.map((v,i)=>v?i:-1).filter(i=>i>=0);const hrs=nz.length?Array.from({length:nz[nz.length-1]-nz[0]+1},(_,i)=>nz[0]+i):[];
     const top=sorted.slice(0,5),rest=sorted.slice(5);
-    const ser=top.map((e,i)=>({n:e.name,h:e.hh,c:PAL[i%11],w:1.8}));
-    if(rest.length)ser.push({n:`Demais (${rest.length} bases)`,h:sumH(rest),c:'#8a93a6',w:1.6,d:1});
+    const ser=top.map((e,i)=>({n:e.name,h:e.hh,c:PAL[i%11],w:1.8,q:{ks:[e.k]}}));
+    if(rest.length)ser.push({n:`Demais (${rest.length} bases)`,h:sumH(rest),c:'#8a93a6',w:1.6,d:1,q:{ks:rest.map(e=>e.k)}});
     $('#cB').innerHTML=hrs.length?lineChart(ser,hrs,Math.max(500,$('#cB').clientWidth),340)+legend(ser):'<div class="note">Sem produção por hora neste grupo.</div>'};
   draw();S.redraw=draw;
   view.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{S.gtab=+b.dataset.i;rDist(E)});bindMore(()=>rDist(E));
