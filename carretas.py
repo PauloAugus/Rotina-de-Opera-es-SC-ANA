@@ -1,0 +1,50 @@
+"""Carretas da Troncal: cruza 'Rotas transporte' (aba Troncal) com 'Chegadas ao centro' (JMS).
+ID da viagem = 'Número da tarefa' (coluna AF do export). Estando na coluna, a carreta está em processamento;
+pedidos mãe únicos recebidos x 'Pedidos mãe' da planilha: bate = Concluída, falta = Em andamento; fora da coluna = Em trânsito."""
+import pandas as pd, openpyxl, re
+
+def _s(v): return '' if v is None else str(v).strip()
+
+def read_rotas(path):
+    wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
+    ws = next((w for w in wb.worksheets if 'troncal' in w.title.lower()), wb.worksheets[0])
+    out, on = [], False
+    for r in ws.iter_rows(values_only=True):
+        if not on:
+            if r and _s(r[0]).upper().startswith('ID'): on = True
+            continue
+        if not r or not _s(r[0]) or _s(r[0]).lower().startswith('total'): break
+        sit = _s(r[7]).split('/')[0].strip()
+        out.append({'id': _s(r[0]), 'placa': _s(r[1]), 'transp': _s(r[2]), 'rota': _s(r[3]), 'origem': _s(r[4]),
+                    'prev': _s(r[6]), 'sit': sit, 'mae': int(r[8] or 0), 'pecas': int(r[9] or 0)})
+    return out
+
+def build(rotas_xlsx, chegadas_xlsx):
+    trucks = read_rotas(rotas_xlsx)
+    hdr = pd.read_excel(chegadas_xlsx, nrows=0).columns.tolist()
+    ped_c = next(c for c in hdr if str(c).strip().lower() == 'número de pedido jms')
+    tar_c = next((c for c in hdr if str(c).strip().lower() == 'número da tarefa'), None)
+    af = hdr[31] if len(hdr) > 31 else None          # coluna AF
+    if tar_c is None or (af is not None and str(af).strip().lower() != 'número da tarefa' and tar_c != af):
+        print('aviso: coluna AF =', af, '| usando', tar_c or af)
+    tar_c = tar_c or af
+    tm_c = next((c for c in hdr if str(c).strip().lower() == 'tempo de digitalização'), None)
+    d = pd.read_excel(chegadas_xlsx, dtype=str, usecols=[c for c in (ped_c, tar_c, tm_c) if c])
+    d = d.fillna('')
+    d['t'] = d[tar_c].str.strip()
+    p = d[ped_c].str.strip()
+    mae = d[~p.str.contains('-') & ~p.str.upper().str.startswith('BR') & (p != '')]
+    ids = {t['id'] for t in trucks}
+    for t in trucks:
+        a = d[d['t'] == t['id']]; m = mae[mae['t'] == t['id']]
+        rec = int(m[ped_c].str.strip().nunique())
+        t['rec'] = rec; t['linhas'] = int(len(a))
+        if tm_c and len(a): f = lambda x: x[8:10] + '/' + x[5:7] + ' ' + x[11:16]; t['ini'] = f(a[tm_c].min()); t['fim'] = f(a[tm_c].max())
+        if len(a) == 0: t['status'] = 'Em trânsito' if 'chegou' not in t['sit'].lower() else 'Chegou · sem bipes'
+        elif rec >= t['mae']: t['status'] = 'Concluída'
+        else: t['status'] = 'Em andamento'
+    return trucks
+
+if __name__ == '__main__':
+    import sys, json
+    for t in build(sys.argv[1], sys.argv[2]): print(json.dumps(t, ensure_ascii=False))

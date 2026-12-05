@@ -417,6 +417,7 @@ function rDash(E){
      <div class="mrows"><div class="r">Pedidos Expedidos:<b>${fmt(ins)}</b></div><div class="r">Meta Total:<b>${fmt(meta)}</b></div><div class="r">Saldo da meta:<b class="${saldo<0?'neg':'pos'}">${sgn(saldo)}</b></div></div>
      <div style="font-size:11px;margin:10px 4px 0">Progresso · ${fmt(ins)} / ${fmt(meta)}</div><div class="prog"><i style="width:${Math.min(p*100,100)}%"></i></div>`}</div></div>
   </div>
+  ${trucksPanel()}
   <div class="panel" style="margin-top:12px"><h3>Heatmap de produtividade${rk.length>hv.length?' · top '+hv.length+' de '+rk.length+' digitalizadores':''}</h3><div class="pb"><button class="btn" id="bH">🔍 Ampliar heatmap</button><div id="cHeat" style="margin-top:6px"></div></div></div>
   ${eqo.length?`<div class="panel" style="margin-top:12px"><h3>Heatmap de produtividade · Equipamentos</h3><div class="pb"><button class="btn" id="bE">🔍 Ampliar</button><div id="cEq" style="margin-top:6px"></div></div></div>`:''}
   <div class="panel" style="margin-top:12px"><h3>Ranking de digitalizadores${rk.length>10?' · top 10 de '+rk.length+' pessoas':''}</h3><div class="pb"><button class="btn" id="bR">🔍 Ampliar ranking</button><div id="cRank" style="margin-top:6px"></div></div></div>
@@ -434,6 +435,13 @@ function rDash(E){
   if($('#bE'))$('#bE').onclick=()=>modal('Heatmap de produtividade · Equipamentos',w=>EQD(w,28,420));
   $('#bR').onclick=()=>modal('Ranking de digitalizadores — todos os digitalizadores',w=>hbars(rk.map(o=>({n:o,v:M[o].t})),w,22));
 }
+function trucksPanel(){const T=S.trucks||[];if(!T.length)return'';
+  const cl={'Concluída':'#1a9d57','Em andamento':'#e08a00','Em trânsito':'#2f6fd0','Chegou · sem bipes':'#7a58d6'},n=k=>T.filter(t=>t.status===k).length;
+  const chip=k=>`<span style="display:inline-block;margin-right:14px"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${cl[k]};margin-right:5px"></i>${k}: <b>${n(k)}</b></span>`;
+  const sm=a=>a.reduce((x,t)=>x+t.mae,0),sr=a=>a.reduce((x,t)=>x+Math.min(t.rec,t.mae),0);
+  return `<div class="panel" style="margin-top:12px"><h3>Carretas da Troncal · ${T.length} IDs</h3><div class="pb">
+   <div style="font-size:12px;margin:2px 0 10px">${Object.keys(cl).filter(k=>n(k)).map(chip).join('')}<span style="color:var(--mut)">Pedidos mãe recebidos: <b>${fmt(sr(T))}</b> de <b>${fmt(sm(T))}</b>${S.trucksAt?' · '+esc(S.trucksAt):''}</span></div>
+   <div style="overflow:auto"><table style="font-size:12px"><thead><tr><th>ID</th><th>Placa</th><th>Transportadora</th><th>Rota</th><th>Previsão</th><th style="text-align:right">Pedidos mãe</th><th style="text-align:right">Recebidos</th><th style="min-width:130px">Avanço</th><th>Status</th></tr></thead><tbody>${T.map(t=>{const p=t.mae?Math.min(t.rec/t.mae,1):0;return`<tr><td>${esc(t.id)}</td><td><b>${esc(t.placa)}</b></td><td>${esc(t.transp)}</td><td>${esc(t.rota)}</td><td>${esc(t.prev)}</td><td style="text-align:right">${fmt(t.mae)}</td><td style="text-align:right">${fmt(t.rec)}</td><td><div class="prog" style="margin:0"><i style="width:${p*100}%;background:${cl[t.status]}"></i></div><small style="color:var(--mut)">${fmt1(p*100)}%${t.fim?' · último bipe '+esc(t.fim):''}</small></td><td><b style="color:${cl[t.status]}">${esc(t.status)}</b></td></tr>`}).join('')}</tbody></table></div></div></div>`}
 function modal(t,fn){$('#mt').textContent=t;$('#mask').classList.add('on');const w=Math.max(700,Math.min(innerWidth*.9,1500)-40);$('#mb').innerHTML=fn(w)}
 $('#mx').onclick=()=>$('#mask').classList.remove('on');$('#mask').onclick=e=>{if(e.target.id==='mask')$('#mask').classList.remove('on')};
 
@@ -533,7 +541,7 @@ addEventListener('DOMContentLoaded',async()=>{
   try{
     const bin=Uint8Array.from(atob(el.textContent.trim()),c=>c.charCodeAt(0));
     const txt=await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
-    const E=JSON.parse(txt);S.wb=E.sheets;S.file=E.label;S.size=0;S.embed=E.updated;S.metaDia=E.metaDia||0;S.metaRot=E.metaRot||'';prep();
+    const E=JSON.parse(txt);S.wb=E.sheets;S.file=E.label;S.size=0;S.embed=E.updated;S.metaDia=E.metaDia||0;S.metaRot=E.metaRot||'';S.trucks=E.trucks||[];S.trucksAt=E.trucksAt||'';prep();
   }catch(e){console.error(e)}
   ld.classList.remove('on');render();
 });

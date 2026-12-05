@@ -3,6 +3,7 @@
 uso: python3 build.py <inserido_em_lote.xlsx> <referencias.xlsx> <saida index.html> "<rótulo, ex.: JMS · PA ANA · 02/12/2026>" "<atualizado, ex.: 02/12/2026 às 12h40>" [metas.csv]
 
 referencias.xlsx: abas 'base' (Nome do destino do lote | Código de dois segmentos) e 'Distribuição de bases'.
+--rotas=<Rotas transporte.xlsx> --chegadas=<Chegadas ao centro.xlsx> --chegadas-em="texto" (opcional): painel Carretas da Troncal.
 --meta-dia=N --meta-rotulo="texto" (opcional): meta total do dia (Troncal do Planejamento).
 metas.csv (opcional): colunas 'codigo;meta' (meta por base, pelo Código de dois segmentos).
 """
@@ -50,7 +51,13 @@ for sh in x.sheet_names:
     if sh.strip().lower() == 'base' or 'distribui' in sh.lower():
         df = x.parse(sh, header=None, dtype=object).where(lambda t: t.notna(), None)
         sheets[sh] = df.values.tolist()
-payload = json.dumps({'label': label, 'updated': upd, 'metaDia': meta_dia, 'metaRot': meta_rot, 'sheets': sheets}, ensure_ascii=False, separators=(',', ':'), default=str)
+trucks = []
+if opts.get('--rotas') and opts.get('--chegadas'):
+    sys.path.insert(0, str(Path(__file__).parent))
+    import carretas
+    trucks = carretas.build(opts['--rotas'], opts['--chegadas'])
+    print('carretas:', [(t['id'], t['status'], t['rec'], t['mae']) for t in trucks])
+payload = json.dumps({'trucks': trucks, 'trucksAt': opts.get('--chegadas-em', ''), 'label': label, 'updated': upd, 'metaDia': meta_dia, 'metaRot': meta_rot, 'sheets': sheets}, ensure_ascii=False, separators=(',', ':'), default=str)
 b64 = base64.b64encode(gzip.compress(payload.encode('utf-8'), 9)).decode()
 tpl = (Path(__file__).parent / 'template.html').read_text(encoding='utf-8')
 Path(out).write_text(tpl.replace('__EMBED__', b64), encoding='utf-8')
