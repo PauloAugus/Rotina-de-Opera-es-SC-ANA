@@ -4,6 +4,7 @@ uso: python3 build.py <inserido_em_lote.xlsx> <referencias.xlsx> <saida index.ht
 
 referencias.xlsx: abas 'base' (Nome do destino do lote | Código de dois segmentos) e 'Distribuição de bases'.
 --rotas=<Rotas transporte.xlsx> --chegadas=<Chegadas ao centro.xlsx> --chegadas-em="texto" (opcional): painel Carretas da Troncal.
+--excluir-ids=ID1,ID2 (opcional): tira da lista de carretas e da meta os IDs já processados em outro dia.
 --meta-dia=N --meta-rotulo="texto" (opcional): meta total do dia (Troncal do Planejamento).
 metas.csv (opcional): colunas 'codigo;meta' (meta por base, pelo Código de dois segmentos).
 """
@@ -56,6 +57,10 @@ if opts.get('--rotas') and opts.get('--chegadas'):
     sys.path.insert(0, str(Path(__file__).parent))
     import carretas
     trucks = carretas.build(opts['--rotas'], opts['--chegadas'])
+    ex = {x.strip() for x in opts.get('--excluir-ids', '').split(',') if x.strip()}
+    if ex:
+        meta_dia -= sum(t['mae'] for t in trucks if t['id'] in ex)   # carretas já processadas em outro dia saem da meta
+        trucks = [t for t in trucks if t['id'] not in ex]
     print('carretas:', [(t['id'], t['status'], t['rec'], t['mae']) for t in trucks])
 payload = json.dumps({'trucks': trucks, 'trucksAt': opts.get('--chegadas-em', ''), 'label': label, 'updated': upd, 'metaDia': meta_dia, 'metaRot': meta_rot, 'sheets': sheets}, ensure_ascii=False, separators=(',', ':'), default=str)
 b64 = base64.b64encode(gzip.compress(payload.encode('utf-8'), 9)).decode()
