@@ -3,7 +3,11 @@ ID da viagem = 'Número da tarefa' (coluna AF do export). Estando na coluna, a c
 pedidos mãe únicos recebidos x 'Pedidos mãe' da planilha: bate = Concluída, falta = Em andamento; fora da coluna = Em trânsito."""
 import pandas as pd, openpyxl, re
 
-def _s(v): return '' if v is None else str(v).strip()
+def _s(v):
+    if hasattr(v, 'strftime'): return v.strftime('%d/%m %H:%M')
+    v = '' if v is None else str(v).strip()
+    m = re.match(r'^(\d{4})-(\d\d)-(\d\d)[ T](\d\d:\d\d)', v)
+    return f'{m[3]}/{m[2]} {m[4]}' if m else v
 
 def read_rotas(path):
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
