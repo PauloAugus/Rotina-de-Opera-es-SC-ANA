@@ -74,7 +74,7 @@ td.n,th.n{text-align:right}
 .empty{max-width:640px;margin:90px auto;text-align:center;color:var(--mut)}
 .empty .big{font-size:46px}
 .foot{font-size:11px;color:#8a90a0;margin-top:22px}
-.g-hit{cursor:pointer}svg [data-qi]:hover circle:last-child,svg [data-qi]:hover rect:last-of-type{filter:brightness(.85)}
+.lk{color:#2f6fd0;text-decoration:underline dotted;font-weight:600}.lk:hover{color:var(--red)}.g-hit{cursor:pointer}svg [data-qi]:hover circle:last-child,svg [data-qi]:hover rect:last-of-type{filter:brightness(.85)}
 #drill{position:fixed;left:0;right:0;bottom:0;z-index:70;background:var(--card);border-top:3px solid var(--red);box-shadow:0 -6px 24px #0004;max-height:46vh;display:none;flex-direction:column}
 #drill.on{display:flex}body.dr-on main{padding-bottom:48vh}
 #drill .dh{display:flex;gap:10px;align-items:center;padding:8px 14px;flex-wrap:wrap}#drill .dh b{font-size:14px}#drill .dh span{color:var(--mut);font-size:12px;flex:1}
@@ -372,7 +372,7 @@ function table(head,rows,cls){return `<div class="tw ${cls||''}"><table><thead><
 function srcline(){return `${fmt(S.cur.length)} registros visíveis · ${esc(S.file)}`}
 const shr=n=>S.tot?fmt1(n/S.tot*100)+'%':'—';
 function baseHead(f){const h=[[f],['Código',1],['Realizado',1],['% do total',1]];if(S.hasMB)h.push(['Meta',1],['Atingimento',1],['Saldo',1]);return h}
-function baseRow(e){return `<tr><td>${esc(e.name)}</td><td class="n">${e.code??'—'}</td><td class="n">${fmt(e.n)}</td><td class="n">${shr(e.n)}</td>${S.hasMB?`<td class="n">${fmt(e.meta)}</td><td class="n">${pct(e.n,e.meta)}</td><td class="n ${e.n-e.meta<0?'neg':''}">${sgn(e.n-e.meta)}</td>`:''}</tr>`}
+function baseRow(e){const q=qa({ks:[e.k],title:e.name});return `<tr><td>${esc(e.name)}</td><td class="n">${e.code??'—'}</td><td class="n"><a class="lk" ${q} title="Clique para ver os pedidos">${fmt(e.n)}</a></td><td class="n">${shr(e.n)}</td>${S.hasMB?`<td class="n">${fmt(e.meta)}</td><td class="n">${pct(e.n,e.meta)}</td><td class="n ${e.n-e.meta<0?'neg':''}">${sgn(e.n-e.meta)}</td>`:''}</tr>`}
 function limited(head,rows,lim,id){const all=S.showAll[id];const r=all||rows.length<=lim?rows:rows.slice(0,lim);return table(head,r,'big')+(rows.length>lim?`<p><button class="btn" data-more="${id}">${all?'Mostrar só as '+lim+' maiores':'Ver todas as '+rows.length+' bases'}</button></p>`:'')}
 function bindMore(rr){view.querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{S.showAll[b.dataset.more]=!S.showAll[b.dataset.more];rr()})}
 function renderEmpty(){view.innerHTML=`<div class="empty"><div class="big">📦</div><h1 style="font-size:26px">Acompanhamento da operação</h1><p>Arraste a planilha de <b>inserido em lote</b> do JMS (.xlsx) para a barra lateral — ou em qualquer lugar da página — para montar o painel.</p><p><button class="btn" onclick="$('#file').click()">Escolher planilha</button></p><p class="cap" style="color:#888">Tudo é calculado no seu navegador; nenhum dado é enviado a servidor.</p></div>`}
