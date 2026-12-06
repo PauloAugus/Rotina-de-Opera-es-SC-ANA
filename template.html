@@ -510,9 +510,9 @@ function rDist(E){
   <div class="tabs">${G.map((x,i)=>`<button class="${i===S.gtab?'on':''}" data-i="${i}">${esc(x.name)}</button>`).join('')}</div>
   <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">${kp('Realizado',fmt(g.real),'pedidos expedidos','#e5192f')}${kp('% do total',shr(g.real),'do volume do recorte','var(--bl)')}${kp('Bases ativas',fmt(g.es.filter(e=>e.n>0).length),'de '+fmt(g.bases)+(g.sem?' com pedidos':' cadastradas'),'var(--pu)')}</div>
   <div class="panel" style="margin-top:0"><div class="pb" id="cB"></div></div>
-  <div class="panel" style="margin-top:14px"><h3>Pedidos em lote de base errada <span style="font-weight:400;color:var(--mut)">base destino do pedido ≠ base do lote</span></h3><div class="pb" id="cE"></div></div>
   <div style="margin-top:14px">${limited(baseHead('Base'),sorted.map(baseRow),20,'dist')}</div>
   <p><button class="btn" id="dlD">⬇ Baixar distribuição (CSV)</button></p>
+  <div class="panel" style="margin-top:14px"><h3>Pedidos em lote de base errada <span style="font-weight:400;color:var(--mut)">base destino do pedido ≠ base do lote</span></h3><div class="pb" id="cE"></div></div>
   <div class="foot">O grupo 'Sem grupo' reúne bases com pedidos que não aparecem na aba 'Distribuição de bases'. · Fonte: ${esc(S.file)} · Gerado em ${stamp()}</div>`;
   const draw=()=>{const nz=g.hh.map((v,i)=>v?i:-1).filter(i=>i>=0);const hrs=nz.length?Array.from({length:nz[nz.length-1]-nz[0]+1},(_,i)=>nz[0]+i):[];
     const top=sorted.slice(0,5),rest=sorted.slice(5);
