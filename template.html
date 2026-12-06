@@ -237,6 +237,11 @@ function loadRel(){
     const bn=String(r[iBase]??'').trim();const code=S.base[key(bn)];
     rows.push({p:String(r[iPed]),l:String(r[iLote]??''),t:fmtT(r[iT]),h,d:String(r[iDig]??'').trim()||'(sem digitalizador)',b:bn,c:Number.isFinite(code)?code:null,cli,w:parseFloat(r[iPeso])||0,m:iMeta>=0?(parseFloat(r[iMeta])||0):0});
   }
+  // lote errado: base do lote = base dominante (>50%) dos pedidos do lote; pedido com base destino diferente = lote errado
+  const LB={};rows.forEach(r=>{if(!r.l||!r.b)return;const o=LB[r.l]||(LB[r.l]={t:0,m:{}});o.t++;const kb=key(r.b);o.m[kb]=o.m[kb]||{n:0,nm:r.b};o.m[kb].n++});
+  for(const l in LB){const o=LB[l];let bn=0,bk='',bm='';for(const kb in o.m)if(o.m[kb].n>bn){bn=o.m[kb].n;bk=kb;bm=o.m[kb].nm}o.k=bn*2>o.t?bk:'';o.nm=bm}
+  rows.forEach(r=>{const o=LB[r.l];r.lb=o&&o.k?o.nm:'';r.e=!!(o&&o.k&&r.b&&key(r.b)!==o.k)});
+  S.nMix=Object.values(LB).filter(o=>!o.k).length;S.nLotes=Object.keys(LB).length;
   S.rows=rows;
   // filtros da barra lateral
   const grp=S.groups.map((g,i)=>`<option value="g:${i}">Grupo · ${esc(g.name)}</option>`).join('');
@@ -456,12 +461,12 @@ function trucksPanel(){const T=S.trucks||[];if(!T.length)return'';
    <div style="overflow:auto"><table style="font-size:12px"><thead><tr><th>ID</th><th>Placa</th><th>Transportadora</th><th>Rota</th><th>Previsão</th><th style="text-align:right">Pedidos mãe</th><th style="text-align:right">Recebidos</th><th style="min-width:130px">Avanço</th><th>Status</th></tr></thead><tbody>${T.map(t=>{const p=t.mae?Math.min(t.rec/t.mae,1):0;return`<tr><td>${esc(t.id)}</td><td><b>${esc(t.placa)}</b></td><td>${esc(t.transp)}</td><td>${esc(t.rota)}</td><td>${esc(t.prev)}</td><td style="text-align:right">${fmt(t.mae)}</td><td style="text-align:right">${fmt(t.rec)}</td><td><div class="prog" style="margin:0"><i style="width:${p*100}%;background:${cl[t.status]}"></i></div><small style="color:var(--mut)">${fmt1(p*100)}%${t.fim?' · último bipe '+esc(t.fim):''}</small></td><td><b style="color:${cl[t.status]}">${esc(t.status)}</b></td></tr>`}).join('')}</tbody></table></div></div></div>`}
 let DR=null;const DRL=$('#drill'),dT=$('#dt'),dN=$('#dn'),dQ=$('#dq'),dB=$('#db'),dX=$('#dx'),dD=$('#dd');
 function qrows(q){const ks=q.ks&&new Set(q.ks),ds=q.ds&&new Set(q.ds);
-  return S.cur.filter(r=>(q.h==null||r.h===q.h)&&(!q.d||r.d===q.d)&&(!ds||ds.has(r.d))&&(!ks||ks.has(entKey(r))));}
+  return S.cur.filter(r=>(q.h==null||r.h===q.h)&&(!q.d||r.d===q.d)&&(!ds||ds.has(r.d))&&(!q.err||r.e)&&(!ks||ks.has(entKey(r))));}
 function drawDrill(){if(!DR)return;const f=(dQ.value||'').trim().toLowerCase();
   let rs=DR.rows;if(f)rs=rs.filter(r=>(r.p+' '+r.l+' '+r.b+' '+r.d+' '+r.t).toLowerCase().includes(f));
   const lim=DR.lim,sh=rs.slice(0,lim),eq=/equipamento|bipagem/i;
   dN.textContent=`${fmt(rs.length)} pedido${rs.length===1?'':'s'}${f?' (filtrado de '+fmt(DR.rows.length)+')':''} · ${new Set(rs.map(r=>r.l)).size} lote(s) · ${new Set(rs.map(r=>r.d)).size} digitalizador(es)/equipamento(s)`;
-  dB.innerHTML=table([['Pedido'],['Lote'],['Base destino'],['Cód.',1],['Digitalizador / Equipamento'],['Data / hora']],sh.map(r=>`<tr><td>${esc(r.p)}</td><td>${esc(r.l)}</td><td>${esc(r.b)}</td><td class="n">${r.c??'—'}</td><td>${esc(r.d)}${eq.test(r.d)?'<span class="tag">equipamento</span>':''}</td><td>${esc(r.t)}</td></tr>`))+(rs.length>lim?`<p><button class="btn" id="dm">Mostrar mais ${fmt(Math.min(300,rs.length-lim))}</button> <span style="color:var(--mut);font-size:12px">exibindo ${fmt(lim)} de ${fmt(rs.length)}</span></p>`:'');
+  const ER=!!DR.q.err;dB.innerHTML=table([['Pedido'],['Lote'],['Base destino'],...(ER?[['Base do lote']]:[]),['Cód.',1],['Digitalizador / Equipamento'],['Data / hora']],sh.map(r=>`<tr><td>${esc(r.p)}</td><td>${esc(r.l)}</td><td>${esc(r.b)}</td>${ER?`<td>${esc(r.lb)}</td>`:''}<td class="n">${r.c??'—'}</td><td>${esc(r.d)}${eq.test(r.d)?'<span class="tag">equipamento</span>':''}</td><td>${esc(r.t)}</td></tr>`))+(rs.length>lim?`<p><button class="btn" id="dm">Mostrar mais ${fmt(Math.min(300,rs.length-lim))}</button> <span style="color:var(--mut);font-size:12px">exibindo ${fmt(lim)} de ${fmt(rs.length)}</span></p>`:'');
   const m=dB.querySelector('#dm');if(m)m.onclick=()=>{DR.lim+=300;drawDrill()};}
 function placeDrill(el){const d=DRL;let a=el.closest('#mb')?null:(el.closest('.tw')||el.closest('.panel')||el.parentElement);
   if(el.closest('#mb')){$('#mb').appendChild(d);return}
@@ -472,7 +477,7 @@ function openDrill(q,el){const rows=qrows(q).sort((a,b)=>a.t<b.t?1:a.t>b.t?-1:0)
   dT.textContent=DR.title;dQ.value='';if(el)placeDrill(el);DRL.classList.add('on');drawDrill();DRL.scrollIntoView({behavior:'smooth',block:'nearest'})}
 dX.onclick=()=>{DRL.classList.remove('on');DR=null};
 dQ.oninput=()=>{if(DR){DR.lim=200;drawDrill()}};
-dD.onclick=()=>{if(!DR)return;const f=(dQ.value||'').trim().toLowerCase();const rs=f?DR.rows.filter(r=>(r.p+' '+r.l+' '+r.b+' '+r.d+' '+r.t).toLowerCase().includes(f)):DR.rows;dl('detalhe_pedidos.csv',['Pedido','Lote','Base destino','Código','Digitalizador/Equipamento','Data/hora'],rs.map(r=>[r.p,r.l,r.b,r.c??'',r.d,r.t]))};
+dD.onclick=()=>{if(!DR)return;const f=(dQ.value||'').trim().toLowerCase();const rs=f?DR.rows.filter(r=>(r.p+' '+r.l+' '+r.b+' '+r.d+' '+r.t).toLowerCase().includes(f)):DR.rows;dl('detalhe_pedidos.csv',['Pedido','Lote','Base destino','Base do lote','Código','Digitalizador/Equipamento','Data/hora'],rs.map(r=>[r.p,r.l,r.b,r.lb,r.c??'',r.d,r.t]))};
 document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;const g=t.closest('[data-qi]');
   if(g&&QR[+g.dataset.qi]){const q=QR[+g.dataset.qi];if(DR&&DR.src===g){dX.click();return}openDrill(q,g);DR.src=g;return}
   if(DR&&!t.closest('#drill')&&!t.closest('.dlg')&&document.contains(t))dX.click()});
@@ -505,6 +510,7 @@ function rDist(E){
   <div class="tabs">${G.map((x,i)=>`<button class="${i===S.gtab?'on':''}" data-i="${i}">${esc(x.name)}</button>`).join('')}</div>
   <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">${kp('Realizado',fmt(g.real),'pedidos expedidos','#e5192f')}${kp('% do total',shr(g.real),'do volume do recorte','var(--bl)')}${kp('Bases ativas',fmt(g.es.filter(e=>e.n>0).length),'de '+fmt(g.bases)+(g.sem?' com pedidos':' cadastradas'),'var(--pu)')}</div>
   <div class="panel" style="margin-top:0"><div class="pb" id="cB"></div></div>
+  <div class="panel" style="margin-top:14px"><h3>Pedidos em lote de base errada <span style="font-weight:400;color:var(--mut)">base destino do pedido ≠ base do lote</span></h3><div class="pb" id="cE"></div></div>
   <div style="margin-top:14px">${limited(baseHead('Base'),sorted.map(baseRow),20,'dist')}</div>
   <p><button class="btn" id="dlD">⬇ Baixar distribuição (CSV)</button></p>
   <div class="foot">O grupo 'Sem grupo' reúne bases com pedidos que não aparecem na aba 'Distribuição de bases'. · Fonte: ${esc(S.file)} · Gerado em ${stamp()}</div>`;
@@ -513,7 +519,11 @@ function rDist(E){
     const ser=top.map((e,i)=>({n:e.name,h:e.hh,c:PAL[i%11],w:1.8,q:{ks:[e.k]}}));
     if(rest.length)ser.push({n:`Demais (${rest.length} bases)`,h:sumH(rest),c:'#8a93a6',w:1.6,d:1,q:{ks:rest.map(e=>e.k)}});
     $('#cB').innerHTML=hrs.length?lineChart(ser,hrs,Math.max(500,$('#cB').clientWidth),340)+legend(ser):'<div class="note">Sem produção por hora neste grupo.</div>'};
-  draw();S.redraw=draw;
+  const drawE=()=>{const cnt={};S.cur.forEach(r=>{if(r.e){const k=entKey(r);cnt[k]=(cnt[k]||0)+1}});
+    const its=g.es.filter(e=>cnt[e.k]).map(e=>({n:`${e.name} - ${e.code??'s/cód.'}`,v:cnt[e.k],q:{ks:[e.k],err:1,title:`Lote errado · ${e.name}`}})).sort((a,b)=>b.v-a.v);
+    const tot=its.reduce((a,i)=>a+i.v,0),nl=new Set(S.cur.filter(r=>r.e&&its.some(i=>i.q.ks[0]===entKey(r))).map(r=>r.l)).size;
+    $('#cE').innerHTML=its.length?`<div style="padding:2px 8px 6px;font-size:12px;color:var(--mut)"><b style="color:var(--s3)">${fmt(tot)}</b> pedido(s) em ${fmt(nl)} lote(s) de outra base · ${fmt(its.length)} base(s) · ${fmt(S.nMix||0)} lote(s) misto(s) fora da conta</div>`+hbars(its.slice(0,30),Math.max(500,$('#cE').clientWidth),20)+(its.length>30?`<div class="note">Exibindo as 30 maiores de ${its.length} bases.</div>`:''):'<div class="note">Nenhum pedido em lote de base errada neste grupo.</div>'};
+    draw();drawE();S.redraw=()=>{draw();drawE()};
   view.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{S.gtab=+b.dataset.i;rDist(E)});bindMore(()=>rDist(E));
   $('#dlD').onclick=()=>dl('distribuicao_de_bases.csv',['Grupo','Base destino','Código','Realizado','% do total'],G.flatMap(x=>x.es.slice().sort((a,b)=>b.n-a.n).map(e=>[x.name,e.name,e.code??'',e.n,shr(e.n)])));
 }
