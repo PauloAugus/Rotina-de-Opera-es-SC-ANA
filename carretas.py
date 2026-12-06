@@ -33,7 +33,8 @@ def build(rotas_xlsx, chegadas_xlsx):
         print('aviso: coluna AF =', af, '| usando', tar_c or af)
     tar_c = tar_c or af
     tm_c = next((c for c in hdr if str(c).strip().lower() == 'tempo de digitalização'), None)
-    d = pd.read_excel(chegadas_xlsx, dtype=str, usecols=[c for c in (ped_c, tar_c, tm_c) if c])
+    ex_c = {k: next((c for c in hdr if str(c).strip().lower() == k), None) for k in ('digitalizador', 'unidade de destino', 'base remetente')}
+    d = pd.read_excel(chegadas_xlsx, dtype=str, usecols=[c for c in [ped_c, tar_c, tm_c, *ex_c.values()] if c])
     d = d.fillna('')
     d['t'] = d[tar_c].str.strip()
     p = d[ped_c].str.strip()
@@ -43,6 +44,11 @@ def build(rotas_xlsx, chegadas_xlsx):
         a = d[d['t'] == t['id']]; m = mae[mae['t'] == t['id']]
         rec = int(m[ped_c].str.strip().nunique())
         t['rec'] = rec; t['linhas'] = int(len(a))
+        # detalhe dos pedidos mãe recebidos (para consulta no painel): [pedido, data/hora, digitalizador, base destino, base remetente]
+        mm = m.sort_values(tm_c) if tm_c else m
+        mm = mm.drop_duplicates(ped_c, keep='first').iloc[::-1]
+        g = lambda k: mm[ex_c[k]].str.strip().tolist() if ex_c[k] else [''] * len(mm)
+        t['peds'] = [list(x) for x in zip(mm[ped_c].str.strip(), mm[tm_c].str[:19] if tm_c else [''] * len(mm), g('digitalizador'), g('unidade de destino'), g('base remetente'))]
         if tm_c and len(a): f = lambda x: x[8:10] + '/' + x[5:7] + ' ' + x[11:16]; t['ini'] = f(a[tm_c].min()); t['fim'] = f(a[tm_c].max())
         if len(a) == 0: t['status'] = 'Em trânsito' if 'chegou' not in t['sit'].lower() else 'Chegou · sem bipes'
         elif rec >= t['mae']: t['status'] = 'Concluída'
