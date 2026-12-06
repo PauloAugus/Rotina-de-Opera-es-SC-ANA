@@ -42,6 +42,9 @@ def build(rotas_xlsx, chegadas_xlsx):
     mae = d[~p.str.contains('-') & ~p.str.upper().str.startswith('BR') & (p != '')]
     global MAP
     MAP = dict(zip(mae[ped_c].str.strip(), mae['t']))   # pedido mãe -> ID da viagem (qualquer carreta)
+    nb = d[~p.str.upper().str.startswith('BR') & (p != '')]
+    base = nb[ped_c].str.strip().str.split('-').str[0]
+    tasks = nb.assign(b=base)[lambda x: x['t'] != ''].groupby('b')['t'].agg(lambda x: sorted(set(x)))   # pedido -> todos os IDs de recebimento (mãe e filhos)
     ids = {t['id'] for t in trucks}
     for t in trucks:
         a = d[d['t'] == t['id']]; m = mae[mae['t'] == t['id']]
@@ -52,6 +55,8 @@ def build(rotas_xlsx, chegadas_xlsx):
         mm = mm.drop_duplicates(ped_c, keep='first').iloc[::-1]
         g = lambda k: mm[ex_c[k]].str.strip().tolist() if ex_c[k] else [''] * len(mm)
         t['peds'] = [list(x) for x in zip(mm[ped_c].str.strip(), mm[tm_c].str[:19] if tm_c else [''] * len(mm), g('digitalizador'), g('unidade de destino'), g('base remetente'))]
+        for x in t['peds']: x.append([i for i in tasks.get(x[0], []) if i != t['id']])
+        t['dup'] = sum(1 for x in t['peds'] if x[5])
         if tm_c and len(a): f = lambda x: x[8:10] + '/' + x[5:7] + ' ' + x[11:16]; t['ini'] = f(a[tm_c].min()); t['fim'] = f(a[tm_c].max())
         if len(a) == 0: t['status'] = 'Em trânsito' if 'chegou' not in t['sit'].lower() else 'Chegou · sem bipes'
         elif rec >= t['mae']: t['status'] = 'Concluída'
