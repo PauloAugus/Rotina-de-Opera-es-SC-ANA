@@ -75,11 +75,11 @@ td.n,th.n{text-align:right}
 .empty .big{font-size:46px}
 .foot{font-size:11px;color:#8a90a0;margin-top:22px}
 .lk{color:#2f6fd0;text-decoration:underline dotted;font-weight:600}.lk:hover{color:var(--red)}.g-hit{cursor:pointer}svg [data-qi]:hover circle:last-child,svg [data-qi]:hover rect:last-of-type{filter:brightness(.85)}
-#drill{position:fixed;left:0;right:0;bottom:0;z-index:70;background:var(--card);border-top:3px solid var(--red);box-shadow:0 -6px 24px #0004;max-height:46vh;display:none;flex-direction:column}
-#drill.on{display:flex}body.dr-on main{padding-bottom:48vh}
+#drill{background:var(--card);border:1px solid var(--g2);border-top:3px solid var(--red);border-radius:8px;box-shadow:0 4px 18px #0002;margin:12px 0;display:none;flex-direction:column}
+#drill.on{display:flex}
 #drill .dh{display:flex;gap:10px;align-items:center;padding:8px 14px;flex-wrap:wrap}#drill .dh b{font-size:14px}#drill .dh span{color:var(--mut);font-size:12px;flex:1}
 #drill input{border:1px solid var(--g2);background:var(--inp);color:var(--txt);border-radius:6px;padding:5px 8px;font-size:12.5px;min-width:200px}
-#db{overflow:auto;padding:0 14px 10px}#db table{font-size:12px}#db .tag{background:#e8f0fb;color:#2f6fd0;border-radius:4px;padding:1px 6px;font-size:10.5px;margin-left:6px}
+#db{overflow:auto;max-height:55vh;padding:0 14px 10px}#db table{font-size:12px}#db .tag{background:#e8f0fb;color:#2f6fd0;border-radius:4px;padding:1px 6px;font-size:10.5px;margin-left:6px}
 .mask{position:fixed;inset:0;background:#0007;z-index:50;display:none;align-items:center;justify-content:center;padding:24px}
 .mask.on{display:flex}.dlg{background:var(--card);border-radius:10px;max-width:96vw;max-height:92vh;overflow:auto;padding:16px 18px;min-width:70vw}
 .dlg h3{margin:0 0 10px;font-size:16px;display:flex;justify-content:space-between}
@@ -378,7 +378,7 @@ function bindMore(rr){view.querySelectorAll('[data-more]').forEach(b=>b.onclick=
 function renderEmpty(){view.innerHTML=`<div class="empty"><div class="big">📦</div><h1 style="font-size:26px">Acompanhamento da operação</h1><p>Arraste a planilha de <b>inserido em lote</b> do JMS (.xlsx) para a barra lateral — ou em qualquer lugar da página — para montar o painel.</p><p><button class="btn" onclick="$('#file').click()">Escolher planilha</button></p><p class="cap" style="color:#888">Tudo é calculado no seu navegador; nenhum dado é enviado a servidor.</p></div>`}
 
 function render(){
-  QR.length=0;
+  QR.length=0;if(DR){DRL.classList.remove('on');DR=null}
   renderSide();
   if(!S.wb){renderEmpty();return}
   S.cur=visible();S.tot=S.cur.length;S.hL=hrInfo();const E=entities(S.cur);S.E=E;S.hasMB=[...E.values()].some(e=>e.meta>0);S.redraw=null;
@@ -454,22 +454,29 @@ function trucksPanel(){const T=S.trucks||[];if(!T.length)return'';
   return `<div class="panel" style="margin-top:12px"><h3>Carretas da Troncal · ${T.length} IDs</h3><div class="pb">
    <div style="font-size:12px;margin:2px 0 10px">${Object.keys(cl).filter(k=>n(k)).map(chip).join('')}<span style="color:var(--mut)">Pedidos mãe recebidos: <b>${fmt(sr(T))}</b> de <b>${fmt(sm(T))}</b>${S.trucksAt?' · '+esc(S.trucksAt):''}</span></div>
    <div style="overflow:auto"><table style="font-size:12px"><thead><tr><th>ID</th><th>Placa</th><th>Transportadora</th><th>Rota</th><th>Previsão</th><th style="text-align:right">Pedidos mãe</th><th style="text-align:right">Recebidos</th><th style="min-width:130px">Avanço</th><th>Status</th></tr></thead><tbody>${T.map(t=>{const p=t.mae?Math.min(t.rec/t.mae,1):0;return`<tr><td>${esc(t.id)}</td><td><b>${esc(t.placa)}</b></td><td>${esc(t.transp)}</td><td>${esc(t.rota)}</td><td>${esc(t.prev)}</td><td style="text-align:right">${fmt(t.mae)}</td><td style="text-align:right">${fmt(t.rec)}</td><td><div class="prog" style="margin:0"><i style="width:${p*100}%;background:${cl[t.status]}"></i></div><small style="color:var(--mut)">${fmt1(p*100)}%${t.fim?' · último bipe '+esc(t.fim):''}</small></td><td><b style="color:${cl[t.status]}">${esc(t.status)}</b></td></tr>`}).join('')}</tbody></table></div></div></div>`}
-let DR=null;
+let DR=null;const DRL=$('#drill'),dT=$('#dt'),dN=$('#dn'),dQ=$('#dq'),dB=$('#db'),dX=$('#dx'),dD=$('#dd');
 function qrows(q){const ks=q.ks&&new Set(q.ks),ds=q.ds&&new Set(q.ds);
   return S.cur.filter(r=>(q.h==null||r.h===q.h)&&(!q.d||r.d===q.d)&&(!ds||ds.has(r.d))&&(!ks||ks.has(entKey(r))));}
-function drawDrill(){if(!DR)return;const f=($('#dq').value||'').trim().toLowerCase();
+function drawDrill(){if(!DR)return;const f=(dQ.value||'').trim().toLowerCase();
   let rs=DR.rows;if(f)rs=rs.filter(r=>(r.p+' '+r.l+' '+r.b+' '+r.d+' '+r.t).toLowerCase().includes(f));
   const lim=DR.lim,sh=rs.slice(0,lim),eq=/equipamento|bipagem/i;
-  $('#dn').textContent=`${fmt(rs.length)} pedido${rs.length===1?'':'s'}${f?' (filtrado de '+fmt(DR.rows.length)+')':''} · ${new Set(rs.map(r=>r.l)).size} lote(s) · ${new Set(rs.map(r=>r.d)).size} digitalizador(es)/equipamento(s)`;
-  $('#db').innerHTML=table([['Pedido'],['Lote'],['Base destino'],['Cód.',1],['Digitalizador / Equipamento'],['Data / hora']],sh.map(r=>`<tr><td>${esc(r.p)}</td><td>${esc(r.l)}</td><td>${esc(r.b)}</td><td class="n">${r.c??'—'}</td><td>${esc(r.d)}${eq.test(r.d)?'<span class="tag">equipamento</span>':''}</td><td>${esc(r.t)}</td></tr>`))+(rs.length>lim?`<p><button class="btn" id="dm">Mostrar mais ${fmt(Math.min(300,rs.length-lim))}</button> <span style="color:var(--mut);font-size:12px">exibindo ${fmt(lim)} de ${fmt(rs.length)}</span></p>`:'');
-  const m=$('#dm');if(m)m.onclick=()=>{DR.lim+=300;drawDrill()};}
-function openDrill(q){const rows=qrows(q).sort((a,b)=>a.t<b.t?1:a.t>b.t?-1:0);DR={q,rows,lim:200,title:q.title||'Detalhe'};
-  $('#dt').textContent=DR.title;$('#dq').value='';$('#drill').classList.add('on');document.body.classList.add('dr-on');drawDrill()}
-$('#dx').onclick=()=>{$('#drill').classList.remove('on');document.body.classList.remove('dr-on');DR=null};
-$('#dq').oninput=()=>{if(DR){DR.lim=200;drawDrill()}};
-$('#dd').onclick=()=>{if(!DR)return;const f=($('#dq').value||'').trim().toLowerCase();const rs=f?DR.rows.filter(r=>(r.p+' '+r.l+' '+r.b+' '+r.d+' '+r.t).toLowerCase().includes(f)):DR.rows;dl('detalhe_pedidos.csv',['Pedido','Lote','Base destino','Código','Digitalizador/Equipamento','Data/hora'],rs.map(r=>[r.p,r.l,r.b,r.c??'',r.d,r.t]))};
-document.addEventListener('click',e=>{const g=e.target.closest&&e.target.closest('[data-qi]');if(g&&QR[+g.dataset.qi])openDrill(QR[+g.dataset.qi])});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&DR)$('#dx').click()});
+  dN.textContent=`${fmt(rs.length)} pedido${rs.length===1?'':'s'}${f?' (filtrado de '+fmt(DR.rows.length)+')':''} · ${new Set(rs.map(r=>r.l)).size} lote(s) · ${new Set(rs.map(r=>r.d)).size} digitalizador(es)/equipamento(s)`;
+  dB.innerHTML=table([['Pedido'],['Lote'],['Base destino'],['Cód.',1],['Digitalizador / Equipamento'],['Data / hora']],sh.map(r=>`<tr><td>${esc(r.p)}</td><td>${esc(r.l)}</td><td>${esc(r.b)}</td><td class="n">${r.c??'—'}</td><td>${esc(r.d)}${eq.test(r.d)?'<span class="tag">equipamento</span>':''}</td><td>${esc(r.t)}</td></tr>`))+(rs.length>lim?`<p><button class="btn" id="dm">Mostrar mais ${fmt(Math.min(300,rs.length-lim))}</button> <span style="color:var(--mut);font-size:12px">exibindo ${fmt(lim)} de ${fmt(rs.length)}</span></p>`:'');
+  const m=dB.querySelector('#dm');if(m)m.onclick=()=>{DR.lim+=300;drawDrill()};}
+function placeDrill(el){const d=DRL;let a=el.closest('#mb')?null:(el.closest('.tw')||el.closest('.panel')||el.parentElement);
+  if(el.closest('#mb')){$('#mb').appendChild(d);return}
+  if(a&&a.classList.contains('panel'))while(a.parentElement&&a.parentElement!==view&&/grid|flex/.test(getComputedStyle(a.parentElement).display))a=a.parentElement;
+  if(a&&a.classList.contains('tw')){const n=a.nextElementSibling;if(n&&n.querySelector&&n.querySelector('[data-more]'))a=n}
+  a.after(d)}
+function openDrill(q,el){const rows=qrows(q).sort((a,b)=>a.t<b.t?1:a.t>b.t?-1:0);DR={q,rows,lim:200,title:q.title||'Detalhe'};
+  dT.textContent=DR.title;dQ.value='';if(el)placeDrill(el);DRL.classList.add('on');drawDrill();DRL.scrollIntoView({behavior:'smooth',block:'nearest'})}
+dX.onclick=()=>{DRL.classList.remove('on');DR=null};
+dQ.oninput=()=>{if(DR){DR.lim=200;drawDrill()}};
+dD.onclick=()=>{if(!DR)return;const f=(dQ.value||'').trim().toLowerCase();const rs=f?DR.rows.filter(r=>(r.p+' '+r.l+' '+r.b+' '+r.d+' '+r.t).toLowerCase().includes(f)):DR.rows;dl('detalhe_pedidos.csv',['Pedido','Lote','Base destino','Código','Digitalizador/Equipamento','Data/hora'],rs.map(r=>[r.p,r.l,r.b,r.c??'',r.d,r.t]))};
+document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;const g=t.closest('[data-qi]');
+  if(g&&QR[+g.dataset.qi]){const q=QR[+g.dataset.qi];if(DR&&DR.src===g){dX.click();return}openDrill(q,g);DR.src=g;return}
+  if(DR&&!t.closest('#drill')&&!t.closest('.dlg')&&document.contains(t))dX.click()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&DR)dX.click()});
 function modal(t,fn){$('#mt').textContent=t;$('#mask').classList.add('on');const w=Math.max(700,Math.min(innerWidth*.9,1500)-40);$('#mb').innerHTML=fn(w)}
 $('#mx').onclick=()=>$('#mask').classList.remove('on');$('#mask').onclick=e=>{if(e.target.id==='mask')$('#mask').classList.remove('on')};
 
