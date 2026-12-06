@@ -502,7 +502,7 @@ function rFran(E){
 function stamp(){const d=new Date(),p=n=>String(n).padStart(2,'0');return`${p(d.getUTCDate())}/${p(d.getUTCMonth()+1)}/${d.getUTCFullYear()} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())} UTC`}
 
 function rDist(E){
-  const G=groupsOf(E);if(S.gtab>=G.length)S.gtab=0;const g=G[S.gtab];
+  const GA=[...E.values()],G=[{name:'Geral',bases:GA.length,es:GA,real:GA.reduce((a,e)=>a+e.n,0),meta:GA.reduce((a,e)=>a+e.meta,0),hh:sumH(GA),sem:true},...groupsOf(E)];if(S.gtab>=G.length)S.gtab=0;const g=G[S.gtab];
   const sorted=g.es.slice().sort((a,b)=>b.n-a.n);
   const kp=(t,v,s,c)=>`<div class="kpi" style="--c:${c}"><small>${t}</small><div>${v}</div><span>${s}</span></div>`;
   const sal=g.real-g.meta;
@@ -525,7 +525,7 @@ function rDist(E){
     $('#cE').innerHTML=its.length?`<div style="padding:2px 8px 6px;font-size:12px;color:var(--mut)"><b style="color:var(--s3)">${fmt(tot)}</b> pedido(s) em ${fmt(nl)} lote(s) de outra base · ${fmt(its.length)} base(s) · ${fmt(S.nMix||0)} lote(s) misto(s) fora da conta</div>`+hbars(its.slice(0,30),Math.max(500,$('#cE').clientWidth),20)+(its.length>30?`<div class="note">Exibindo as 30 maiores de ${its.length} bases.</div>`:''):'<div class="note">Nenhum pedido em lote de base errada neste grupo.</div>'};
     draw();drawE();S.redraw=()=>{draw();drawE()};
   view.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{S.gtab=+b.dataset.i;rDist(E)});bindMore(()=>rDist(E));
-  $('#dlD').onclick=()=>dl('distribuicao_de_bases.csv',['Grupo','Base destino','Código','Realizado','% do total'],G.flatMap(x=>x.es.slice().sort((a,b)=>b.n-a.n).map(e=>[x.name,e.name,e.code??'',e.n,shr(e.n)])));
+  $('#dlD').onclick=()=>dl('distribuicao_de_bases.csv',['Grupo','Base destino','Código','Realizado','% do total'],G.slice(1).flatMap(x=>x.es.slice().sort((a,b)=>b.n-a.n).map(e=>[x.name,e.name,e.code??'',e.n,shr(e.n)])));
 }
 
 function rRel(E){
