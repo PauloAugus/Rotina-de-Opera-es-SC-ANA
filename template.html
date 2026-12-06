@@ -235,14 +235,14 @@ function loadRel(){
     if(typeof t==='number')h=Math.floor(((t%1)+1)%1*24+1e-9);else if(t){const m=/(\d{1,2}):\d{2}/.exec(String(t));if(m)h=+m[1]}
     let cli='';for(const i of iCli){if(r[i]){cli=String(r[i]);break}}
     const bn=String(r[iBase]??'').trim();const code=S.base[key(bn)];
-    rows.push({p:String(r[iPed]),l:String(r[iLote]??''),t:fmtT(r[iT]),h,d:String(r[iDig]??'').trim()||'(sem digitalizador)',b:bn,c:Number.isFinite(code)?code:null,cli,w:parseFloat(r[iPeso])||0,m:iMeta>=0?(parseFloat(r[iMeta])||0):0});
+    rows.push({v:(S.viag&&S.viag.v[k-1]>=0)?S.viag.t[S.viag.v[k-1]]:'',p:String(r[iPed]),l:String(r[iLote]??''),t:fmtT(r[iT]),h,d:String(r[iDig]??'').trim()||'(sem digitalizador)',b:bn,c:Number.isFinite(code)?code:null,cli,w:parseFloat(r[iPeso])||0,m:iMeta>=0?(parseFloat(r[iMeta])||0):0});
   }
   // lote errado: base do lote = base dominante (>50%) dos pedidos do lote; pedido com base destino diferente = lote errado
   const LB={};rows.forEach(r=>{if(!r.l||!r.b)return;const o=LB[r.l]||(LB[r.l]={t:0,m:{}});o.t++;const kb=key(r.b);o.m[kb]=o.m[kb]||{n:0,nm:r.b};o.m[kb].n++});
   for(const l in LB){const o=LB[l];let bn=0,bk='',bm='';for(const kb in o.m)if(o.m[kb].n>bn){bn=o.m[kb].n;bk=kb;bm=o.m[kb].nm}o.k=bn*2>o.t?bk:'';o.nm=bm}
   rows.forEach(r=>{const o=LB[r.l];r.lb=o&&o.k?o.nm:'';r.e=!!(o&&o.k&&r.b&&key(r.b)!==o.k)});
   S.nMix=Object.values(LB).filter(o=>!o.k).length;S.nLotes=Object.keys(LB).length;
-  S.rows=rows;
+  S.rows=rows;S.pm=null;
   // filtros da barra lateral
   const grp=S.groups.map((g,i)=>`<option value="g:${i}">Grupo · ${esc(g.name)}</option>`).join('');
   const bases=[...new Set(rows.map(r=>entKey(r)))].map(k=>[k,entName(k)]).sort((a,b)=>a[1].localeCompare(b[1],'pt'));
@@ -459,6 +459,7 @@ function trucksPanel(){const T=S.trucks||[];if(!T.length)return'';
   return `<div class="panel" style="margin-top:12px"><h3>Carretas da Troncal · ${T.length} IDs</h3><div class="pb">
    <div style="font-size:12px;margin:2px 0 10px">${Object.keys(cl).filter(k=>n(k)).map(chip).join('')}<span style="color:var(--mut)">Pedidos mãe recebidos: <b>${fmt(sr(T))}</b> de <b>${fmt(sm(T))}</b>${S.trucksAt?' · '+esc(S.trucksAt):''}</span></div>
    <div style="overflow:auto"><table style="font-size:12px"><thead><tr><th>ID</th><th>Placa</th><th>Transportadora</th><th>Rota</th><th>Previsão</th><th style="text-align:right">Pedidos mãe</th><th style="text-align:right">Recebidos</th><th style="min-width:130px">Avanço</th><th>Status</th></tr></thead><tbody>${T.map(t=>{const p=t.mae?Math.min(t.rec/t.mae,1):0;return`<tr><td>${esc(t.id)}</td><td><b>${esc(t.placa)}</b></td><td>${esc(t.transp)}</td><td>${esc(t.rota)}</td><td>${esc(t.prev)}</td><td style="text-align:right">${fmt(t.mae)}</td><td style="text-align:right">${(t.peds||[]).length?`<a class="lk" ${qa({tk:1,i:T.indexOf(t),title:'Recebidos · '+t.id+' · '+t.placa})} title="Clique para ver os pedidos recebidos">${fmt(t.rec)}</a>`:fmt(t.rec)}</td><td><div class="prog" style="margin:0"><i style="width:${p*100}%;background:${cl[t.status]}"></i></div><small style="color:var(--mut)">${fmt1(p*100)}%${t.fim?' · último bipe '+esc(t.fim):''}</small></td><td><b style="color:${cl[t.status]}">${esc(t.status)}</b></td></tr>`}).join('')}</tbody></table></div></div></div>`}
+const PM=()=>S.pm||(S.pm=Object.fromEntries(S.rows.map(r=>[r.p,r])));
 let DR=null;const DRL=$('#drill'),dT=$('#dt'),dN=$('#dn'),dQ=$('#dq'),dB=$('#db'),dX=$('#dx'),dD=$('#dd');
 function qrows(q){const ks=q.ks&&new Set(q.ks),ds=q.ds&&new Set(q.ds);
   return S.cur.filter(r=>(q.h==null||r.h===q.h)&&(!q.d||r.d===q.d)&&(!ds||ds.has(r.d))&&(!q.err||r.e)&&(!ks||ks.has(entKey(r))));}
@@ -467,18 +468,18 @@ function drawDrill(){if(!DR)return;const f=(dQ.value||'').trim().toLowerCase();
   const lim=DR.lim,sh=rs.slice(0,lim),eq=/equipamento|bipagem/i;
   dN.textContent=`${fmt(rs.length)} pedido${rs.length===1?'':'s'}${f?' (filtrado de '+fmt(DR.rows.length)+')':''} · ${new Set(rs.map(r=>r.l)).size} lote(s) · ${new Set(rs.map(r=>r.d)).size} digitalizador(es)/equipamento(s)`;
   const TK=!!DR.q.tk;if(TK)dN.textContent=`${fmt(rs.length)} pedido${rs.length===1?'':'s'} mãe recebido${rs.length===1?'':'s'}${f?' (filtrado de '+fmt(DR.rows.length)+')':''} · ${new Set(rs.map(r=>r.d)).size} digitalizador(es)/equipamento(s)`;
-  const ER=!!DR.q.err;dB.innerHTML=TK?table([['Pedido mãe'],['Data / hora'],['Digitalizador / Equipamento'],['Base destino'],['Base remetente']],sh.map(r=>`<tr><td>${esc(r.p)}</td><td>${esc(r.t)}</td><td>${esc(r.d)}${eq.test(r.d)?'<span class="tag">equipamento</span>':''}</td><td>${esc(r.b)}</td><td>${esc(r.rm)}</td></tr>`)):table([['Pedido'],['Lote'],['Base destino'],...(ER?[['Base do lote']]:[]),['Cód.',1],['Digitalizador / Equipamento'],['Data / hora']],sh.map(r=>`<tr><td>${esc(r.p)}</td><td>${esc(r.l)}</td><td>${esc(r.b)}</td>${ER?`<td>${esc(r.lb)}</td>`:''}<td class="n">${r.c??'—'}</td><td>${esc(r.d)}${eq.test(r.d)?'<span class="tag">equipamento</span>':''}</td><td>${esc(r.t)}</td></tr>`))+(rs.length>lim?`<p><button class="btn" id="dm">Mostrar mais ${fmt(Math.min(300,rs.length-lim))}</button> <span style="color:var(--mut);font-size:12px">exibindo ${fmt(lim)} de ${fmt(rs.length)}</span></p>`:'');
+  const ER=!!DR.q.err;dB.innerHTML=TK?table([['Pedido mãe'],['Lote'],['Base do lote'],['Data / hora'],['Digitalizador / Equipamento'],['Base destino'],['Base remetente']],sh.map(r=>`<tr><td>${esc(r.p)}</td><td>${esc(r.l||'— sem lote')}</td><td>${esc(r.lb||'—')}</td><td>${esc(r.t)}</td><td>${esc(r.d)}${eq.test(r.d)?'<span class="tag">equipamento</span>':''}</td><td>${esc(r.b)}</td><td>${esc(r.rm)}</td></tr>`)):table([['Pedido'],['Lote'],['Base destino'],...(ER?[['Base do lote']]:[]),['Cód.',1],...(S.viag?[['ID da viagem']]:[]),['Digitalizador / Equipamento'],['Data / hora']],sh.map(r=>`<tr><td>${esc(r.p)}</td><td>${esc(r.l)}</td><td>${esc(r.b)}</td>${ER?`<td>${esc(r.lb)}</td>`:''}<td class="n">${r.c??'—'}</td>${S.viag?`<td>${esc(r.v||'—')}</td>`:''}<td>${esc(r.d)}${eq.test(r.d)?'<span class="tag">equipamento</span>':''}</td><td>${esc(r.t)}</td></tr>`))+(rs.length>lim?`<p><button class="btn" id="dm">Mostrar mais ${fmt(Math.min(300,rs.length-lim))}</button> <span style="color:var(--mut);font-size:12px">exibindo ${fmt(lim)} de ${fmt(rs.length)}</span></p>`:'');
   const m=dB.querySelector('#dm');if(m)m.onclick=()=>{DR.lim+=300;drawDrill()};}
 function placeDrill(el){const d=DRL;let a=el.closest('#mb')?null:(el.closest('.tw')||el.closest('.panel')||el.parentElement);
   if(el.closest('#mb')){$('#mb').appendChild(d);return}
   if(a&&a.classList.contains('panel'))while(a.parentElement&&a.parentElement!==view&&/grid|flex/.test(getComputedStyle(a.parentElement).display))a=a.parentElement;
   if(a&&a.classList.contains('tw')){const n=a.nextElementSibling;if(n&&n.querySelector&&n.querySelector('[data-more]'))a=n}
   a.after(d)}
-function openDrill(q,el){const rows=q.tk?(S.trucks[q.i].peds||[]).map(a=>({p:a[0],l:'',t:fmtT(a[1]),d:a[2]||'(sem digitalizador)',b:a[3]||'',rm:a[4]||'',c:null})):qrows(q).sort((a,b)=>a.t<b.t?1:a.t>b.t?-1:0);DR={q,rows,lim:200,title:q.title||'Detalhe'};
+function openDrill(q,el){const rows=q.tk?(S.trucks[q.i].peds||[]).map(a=>{const m=PM()[a[0]]||{};return {p:a[0],l:m.l||'',lb:m.lb||'',t:fmtT(a[1]),d:a[2]||'(sem digitalizador)',b:a[3]||'',rm:a[4]||'',c:null}}):qrows(q).sort((a,b)=>a.t<b.t?1:a.t>b.t?-1:0);DR={q,rows,lim:200,title:q.title||'Detalhe'};
   dT.textContent=DR.title;dQ.value='';if(el)placeDrill(el);DRL.classList.add('on');drawDrill();DRL.scrollIntoView({behavior:'smooth',block:'nearest'})}
 dX.onclick=()=>{DRL.classList.remove('on');DR=null};
 dQ.oninput=()=>{if(DR){DR.lim=200;drawDrill()}};
-dD.onclick=()=>{if(!DR)return;if(DR.q.tk){dl('recebidos_'+DR.title.replace(/[^\w]+/g,'_')+'.csv',['Pedido mãe','Data/hora','Digitalizador/Equipamento','Base destino','Base remetente'],DR.rows.map(r=>[r.p,r.t,r.d,r.b,r.rm]));return}const f=(dQ.value||'').trim().toLowerCase();const rs=f?DR.rows.filter(r=>(r.p+' '+r.l+' '+r.b+' '+r.d+' '+r.t).toLowerCase().includes(f)):DR.rows;dl('detalhe_pedidos.csv',['Pedido','Lote','Base destino','Base do lote','Código','Digitalizador/Equipamento','Data/hora'],rs.map(r=>[r.p,r.l,r.b,r.lb,r.c??'',r.d,r.t]))};
+dD.onclick=()=>{if(!DR)return;if(DR.q.tk){dl('recebidos_'+DR.title.replace(/[^\w]+/g,'_')+'.csv',['Pedido mãe','Lote','Base do lote','Data/hora','Digitalizador/Equipamento','Base destino','Base remetente'],DR.rows.map(r=>[r.p,r.l,r.lb,r.t,r.d,r.b,r.rm]));return}const f=(dQ.value||'').trim().toLowerCase();const rs=f?DR.rows.filter(r=>(r.p+' '+r.l+' '+r.b+' '+r.d+' '+r.t).toLowerCase().includes(f)):DR.rows;dl('detalhe_pedidos.csv',['Pedido','Lote','Base destino','Base do lote','Código','Digitalizador/Equipamento','Data/hora'],rs.map(r=>[r.p,r.l,r.b,r.lb,r.c??'',r.d,r.t]))};
 document.addEventListener('click',e=>{const t=e.target;if(!t.closest)return;const g=t.closest('[data-qi]');
   if(g&&QR[+g.dataset.qi]){const q=QR[+g.dataset.qi];if(DR&&DR.src===g){dX.click();return}openDrill(q,g);DR.src=g;return}
   if(DR&&!t.closest('#drill')&&!t.closest('.dlg')&&document.contains(t))dX.click()});
@@ -587,7 +588,7 @@ addEventListener('DOMContentLoaded',async()=>{
   try{
     const bin=Uint8Array.from(atob(el.textContent.trim()),c=>c.charCodeAt(0));
     const txt=await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
-    const E=JSON.parse(txt);S.wb=E.sheets;S.file=E.label;S.size=0;S.embed=E.updated;S.metaDia=E.metaDia||0;S.metaRot=E.metaRot||'';S.trucks=E.trucks||[];S.trucksAt=E.trucksAt||'';prep();
+    const E=JSON.parse(txt);S.wb=E.sheets;S.file=E.label;S.size=0;S.embed=E.updated;S.metaDia=E.metaDia||0;S.metaRot=E.metaRot||'';S.trucks=E.trucks||[];S.viag=E.viag||null;S.trucksAt=E.trucksAt||'';prep();
   }catch(e){console.error(e)}
   ld.classList.remove('on');render();
 });

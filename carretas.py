@@ -2,6 +2,7 @@
 ID da viagem = 'Número da tarefa' (coluna AF do export). Estando na coluna, a carreta está em processamento;
 pedidos mãe únicos recebidos x 'Pedidos mãe' da planilha: bate = Concluída, falta = Em andamento; fora da coluna = Em trânsito."""
 import pandas as pd, openpyxl, re
+MAP = {}
 
 def _s(v):
     if hasattr(v, 'strftime'): return v.strftime('%d/%m %H:%M')
@@ -39,6 +40,8 @@ def build(rotas_xlsx, chegadas_xlsx):
     d['t'] = d[tar_c].str.strip()
     p = d[ped_c].str.strip()
     mae = d[~p.str.contains('-') & ~p.str.upper().str.startswith('BR') & (p != '')]
+    global MAP
+    MAP = dict(zip(mae[ped_c].str.strip(), mae['t']))   # pedido mãe -> ID da viagem (qualquer carreta)
     ids = {t['id'] for t in trucks}
     for t in trucks:
         a = d[d['t'] == t['id']]; m = mae[mae['t'] == t['id']]
