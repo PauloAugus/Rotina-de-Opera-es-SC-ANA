@@ -24,6 +24,40 @@ def read_rotas(path):
                     'prev': _s(r[6]), 'sit': sit, 'mae': int(r[8] or 0), 'pecas': int(r[9] or 0)})
     return out
 
+def _ft(v):
+    v = '' if v is None else str(v)
+    return f'{v[8:10]}/{v[5:7]} {v[11:16]}' if len(v) >= 16 else ''
+
+def _first(df, key, cols):
+    df = df.sort_values('_t').drop_duplicates(key, keep='first')
+    return {k: tuple(r) for k, r in zip(df[key], df[cols].values.tolist())}
+
+def fluxo(trucks, lote_xlsx, carr_xlsx):
+    """Fluxo por ID de viagem: Chegada -> Lote -> Carregamento  ou  Chegada -> Carregamento (casa pelo pedido mãe).
+    Para cada pedido recebido guarda t['fl'][i] = [lote, hora lote, lote carregamento, hora carreg., digitalizador, tarefa carreg.]"""
+    rd = lambda p, cs: pd.read_excel(p, dtype=str, usecols=lambda c: str(c).strip().lower() in cs).fillna('')
+    L = rd(lote_xlsx, {'número de pedido jms', 'número do lote', 'tempo de digitalização'})
+    L.columns = ['p', 'lote', '_t'] if list(L.columns)[:3] == ['Número de pedido JMS', 'Número do lote', 'Tempo de digitalização'] else list(L.columns)
+    C = rd(carr_xlsx, {'número de pedido jms', 'número do lote', 'tempo de digitalização', 'digitalizador', 'número da tarefa'})
+    C = C.rename(columns={'Número de pedido JMS': 'p', 'Número do lote': 'lote', 'Tempo de digitalização': '_t', 'Digitalizador': 'dig', 'Número da tarefa': 'tar'})
+    L = L.rename(columns={'Número de pedido JMS': 'p', 'Número do lote': 'lote', 'Tempo de digitalização': '_t'})
+    for X in (L, C): X['p'] = X['p'].str.strip(); X['b'] = X['p'].str.split('-').str[0]
+    brc = set(C[C['p'].str.upper().str.startswith('BR')]['p'])          # lotes bipados no carregamento
+    Lp = L[~L['p'].str.upper().str.startswith('BR') & (L['p'] != '')]
+    Cp = C[~C['p'].str.upper().str.startswith('BR') & (C['p'] != '')]
+    lm = _first(Lp, 'b', ['lote', '_t'])
+    cm = _first(Cp, 'b', ['lote', '_t', 'dig', 'tar'])
+    for t in trucks:
+        fl = []
+        for x in t.get('peds', []):
+            l = lm.get(x[0], ('', '')); c = cm.get(x[0])
+            if c is None and l[0] in brc: c = (l[0], '', '', '')      # lote carregado (sem bipe do pedido)
+            c = c or ('', '', '', '')
+            fl.append([l[0], _ft(l[1]), c[0], _ft(c[1]), c[2], c[3]])
+        t['fl'] = fl
+        t['nl'] = sum(1 for f in fl if f[0]); t['nc'] = sum(1 for f in fl if f[2] or f[3])
+    return trucks
+
 def build(rotas_xlsx, chegadas_xlsx):
     trucks = read_rotas(rotas_xlsx)
     hdr = pd.read_excel(chegadas_xlsx, nrows=0).columns.tolist()
