@@ -4,6 +4,7 @@ uso: python3 build.py <inserido_em_lote.xlsx> <referencias.xlsx> <saida index.ht
 
 referencias.xlsx: abas 'base' (Nome do destino do lote | Código de dois segmentos) e 'Distribuição de bases'.
 --rotas=<Rotas transporte.xlsx> --chegadas=<Chegadas ao centro.xlsx> --chegadas-em="texto" (opcional): painel Carretas da Troncal.
+--viagens=<json id->{chk,deslacre}> (opcional): status das carretas pela Consulta de Viagens (deslacre -> processamento/concluída; sem deslacre com check-in -> aguardando deslacre; sem ambos -> em trânsito).
 --excluir-ids=ID1,ID2 (opcional): tira da lista de carretas e da meta os IDs já processados em outro dia.
 --lote-amplo=<lote 06-07.xlsx> --carregamento=<Digitalização de carregamento.xlsx> (opcional): módulo Fluxo (chegada → lote → carregamento).
 --dia=AAAA-MM-DD (opcional): restringe o painel ao dia.
@@ -63,6 +64,16 @@ if opts.get('--rotas') and opts.get('--chegadas'):
     trucks = carretas.build(opts['--rotas'], opts['--chegadas'])
     if opts.get('--lote-amplo') and opts.get('--carregamento'):
         carretas.fluxo(trucks, opts['--lote-amplo'], opts['--carregamento'])
+    if opts.get('--viagens'):
+        import json as _j
+        V = _j.load(open(opts['--viagens'], encoding='utf-8'))
+        for t in trucks:
+            v = V.get(t['id'])
+            if not v: continue
+            t['chk'] = (v.get('chegada') or v.get('chk') or '')[5:16].replace('-', '/'); t['desl'] = (v.get('deslacre') or '')[5:16].replace('-', '/')
+            if t['desl']: t['status'] = 'Concluída' if t['rec'] >= t['mae'] else 'Em processamento'
+            elif v.get('chegada') or v.get('chk'): t['status'] = 'Aguardando deslacre'
+            else: t['status'] = 'Em trânsito'
     ex = {x.strip() for x in opts.get('--excluir-ids', '').split(',') if x.strip()}
     if ex:
         meta_dia -= sum(t['mae'] for t in trucks if t['id'] in ex)   # carretas já processadas em outro dia saem da meta
