@@ -84,7 +84,12 @@ if trucks and getattr(carretas, 'MAP', None):
     tl = sorted({v for v in carretas.MAP.values() if v})
     ix = {t: i for i, t in enumerate(tl)}
     viag = {'t': tl, 'v': [ix.get(carretas.MAP.get(str(p).strip(), ''), -1) for p in d['Número de pedido JMS']]}   # alinhado às linhas de 'inserido em lote'
-payload = json.dumps({'viag': viag, 'trucks': trucks, 'trucksAt': opts.get('--chegadas-em', ''), 'label': label, 'updated': upd, 'metaDia': meta_dia, 'metaRot': meta_rot, 'sheets': sheets}, ensure_ascii=False, separators=(',', ':'), default=str)
+saidas = {}
+if opts.get('--saidas'):
+    import json as _s
+    for k, lst in _s.load(open(opts['--saidas'], encoding='utf-8')).items():
+        saidas[k] = [[i, h[8:10] + '/' + h[5:7] + ' ' + h[11:16]] for i, h in lst]
+payload = json.dumps({'saidas': saidas, 'saidasRot': opts.get('--saidas-rotulo', ''), 'viag': viag, 'trucks': trucks, 'trucksAt': opts.get('--chegadas-em', ''), 'label': label, 'updated': upd, 'metaDia': meta_dia, 'metaRot': meta_rot, 'sheets': sheets}, ensure_ascii=False, separators=(',', ':'), default=str)
 b64 = base64.b64encode(gzip.compress(payload.encode('utf-8'), 9)).decode()
 tpl = (Path(__file__).parent / 'template.html').read_text(encoding='utf-8')
 Path(out).write_text(tpl.replace('__EMBED__', b64), encoding='utf-8')

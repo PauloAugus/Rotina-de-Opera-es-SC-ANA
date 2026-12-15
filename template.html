@@ -377,8 +377,10 @@ const view=$('#view');
 function table(head,rows,cls){return `<div class="tw ${cls||''}"><table><thead><tr>${head.map((h,i)=>`<th class="${h[1]?'n':''}">${esc(h[0])}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`}
 function srcline(){return `${fmt(S.cur.length)} registros visíveis · ${esc(S.file)}`}
 const shr=n=>S.tot?fmt1(n/S.tot*100)+'%':'—';
-function baseHead(f){const h=[[f],['Código',1],['Realizado',1],['% do total',1]];if(S.hasMB)h.push(['Meta',1],['Atingimento',1],['Saldo',1]);return h}
-function baseRow(e){const q=qa({ks:[e.k],title:e.name});return `<tr><td>${esc(e.name)}</td><td class="n">${e.code??'—'}</td><td class="n"><a class="lk" ${q} title="Clique para ver os pedidos">${fmt(e.n)}</a></td><td class="n">${shr(e.n)}</td>${S.hasMB?`<td class="n">${fmt(e.meta)}</td><td class="n">${pct(e.n,e.meta)}</td><td class="n ${e.n-e.meta<0?'neg':''}">${sgn(e.n-e.meta)}</td>`:''}</tr>`}
+const sNorm=s=>String(s||'').toLowerCase().replace(/\s+/g,'');
+function saiOf(name){const m=S.saidasN||(S.saidasN=Object.fromEntries(Object.entries(S.saidas||{}).map(([k,v])=>[sNorm(k),v])));return m[sNorm(name)]||[]}
+function baseHead(f){const h=[[f],['Código',1],['ID saída D+1'],['Saída prevista'],['Realizado',1],['% do total',1]];if(S.hasMB)h.push(['Meta',1],['Atingimento',1],['Saldo',1]);return h}
+function baseRow(e){const q=qa({ks:[e.k],title:e.name});const sv=saiOf(e.name);return `<tr><td>${esc(e.name)}</td><td class="n">${e.code??'—'}</td><td style="font-size:11px">${sv.length?sv.map(x=>esc(x[0])).join('<br>'):'—'}</td><td>${sv.length?sv.map(x=>esc(x[1])).join('<br>'):'—'}</td><td class="n"><a class="lk" ${q} title="Clique para ver os pedidos">${fmt(e.n)}</a></td><td class="n">${shr(e.n)}</td>${S.hasMB?`<td class="n">${fmt(e.meta)}</td><td class="n">${pct(e.n,e.meta)}</td><td class="n ${e.n-e.meta<0?'neg':''}">${sgn(e.n-e.meta)}</td>`:''}</tr>`}
 function limited(head,rows,lim,id){const all=S.showAll[id];const r=all||rows.length<=lim?rows:rows.slice(0,lim);return table(head,r,'big')+(rows.length>lim?`<p><button class="btn" data-more="${id}">${all?'Mostrar só as '+lim+' maiores':'Ver todas as '+rows.length+' bases'}</button></p>`:'')}
 function bindMore(rr){view.querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{S.showAll[b.dataset.more]=!S.showAll[b.dataset.more];rr()})}
 function renderEmpty(){view.innerHTML=`<div class="empty"><div class="big">📦</div><h1 style="font-size:26px">Acompanhamento da operação</h1><p>Arraste a planilha de <b>inserido em lote</b> do JMS (.xlsx) para a barra lateral — ou em qualquer lugar da página — para montar o painel.</p><p><button class="btn" onclick="$('#file').click()">Escolher planilha</button></p><p class="cap" style="color:#888">Tudo é calculado no seu navegador; nenhum dado é enviado a servidor.</p></div>`}
@@ -620,7 +622,7 @@ addEventListener('DOMContentLoaded',async()=>{
   try{
     const bin=Uint8Array.from(atob(el.textContent.trim()),c=>c.charCodeAt(0));
     const txt=await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
-    const E=JSON.parse(txt);S.wb=E.sheets;S.file=E.label;S.size=0;S.embed=E.updated;S.metaDia=E.metaDia||0;S.metaRot=E.metaRot||'';S.trucks=E.trucks||[];S.viag=E.viag||null;S.trucksAt=E.trucksAt||'';prep();
+    const E=JSON.parse(txt);S.wb=E.sheets;S.file=E.label;S.size=0;S.embed=E.updated;S.metaDia=E.metaDia||0;S.metaRot=E.metaRot||'';S.trucks=E.trucks||[];S.viag=E.viag||null;S.trucksAt=E.trucksAt||'';S.saidas=E.saidas||{};S.saidasN=null;S.saidasRot=E.saidasRot||'';prep();
   }catch(e){console.error(e)}
   ld.classList.remove('on');render();
 });
