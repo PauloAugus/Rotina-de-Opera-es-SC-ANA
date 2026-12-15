@@ -113,6 +113,7 @@ body.dark .pos{color:#4ade80}body.dark .neg{color:#f87171}body.dark select,body.
     <label><input type="radio" name="m" value="fran">Franquias</label>
     <label><input type="radio" name="m" value="dist">Distribuição de bases</label>
     <label><input type="radio" name="m" value="flux">Fluxo</label>
+    <label><input type="radio" name="m" value="lotp">Lotes pendentes</label>
     <label><input type="radio" name="m" value="rel">Relatórios</label>
   </div>
 </aside>
@@ -390,7 +391,7 @@ function render(){
   renderSide();
   if(!S.wb){renderEmpty();return}
   S.cur=visible();S.tot=S.cur.length;S.hL=hrInfo();const E=entities(S.cur);S.E=E;S.hasMB=[...E.values()].some(e=>e.meta>0);S.redraw=null;
-  ({dash:rDash,fran:rFran,dist:rDist,flux:rFlux,rel:rRel})[S.mod](E);
+  ({dash:rDash,fran:rFran,dist:rDist,flux:rFlux,lotp:rLotP,rel:rRel})[S.mod](E);
 }
 function renderSide(){
   const up=$('#up');
@@ -564,6 +565,20 @@ function rDist(E){
   $('#dlD').onclick=()=>dl('distribuicao_de_bases.csv',['Grupo','Base destino','Código','Realizado','% do total'],G.slice(1).flatMap(x=>x.es.slice().sort((a,b)=>b.n-a.n).map(e=>[x.name,e.name,e.code??'',e.n,shr(e.n)])));
 }
 
+function rLotP(E){
+  const L=S.lotp;if(!L){view.innerHTML=`<h1>Lotes pendentes para expedir</h1><p class="cap">Sem relatório de Criação de lote nesta rodada.</p>`;return}
+  const rows=L.rows.slice().sort((a,b)=>a[1].localeCompare(b[1])||b[3]-a[3]);
+  const by={};rows.forEach(r=>{const k=r[1];(by[k]=by[k]||{b:k,c:r[2],l:0,p:0});by[k].l++;by[k].p+=r[3]});
+  const bs=Object.values(by).sort((a,b)=>b.p-a.p);const tp=rows.reduce((s,r)=>s+r[3],0);
+  const kp=(t,v,s,c)=>`<div class="kpi" style="--c:${c}"><small>${t}</small><div>${v}</div><span>${s}</span></div>`;
+  view.innerHTML=`<h1>Lotes pendentes para expedir</h1><div class="cap">${esc(L.rot)}</div>
+  <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">${kp('Lotes pendentes',fmt(rows.length),'não utilizados, criados em PA ANA','#e5192f')}${kp('Pedidos mãe nesses lotes',fmt(tp),'sem filhos (-) nem lotes (BR)','var(--bl)')}${kp('Bases',fmt(bs.length),'com lote pendente','var(--pu)')}${kp('Lotes sem registro',fmt(L.semReg),fmt(L.semRegN)+' pedidos · já utilizados','#888')}</div>
+  <h2>Pendentes por base</h2>${table([['Base destino'],['Código',1],['ID saída D+1'],['Saída prevista'],['Lotes',1],['Pedidos mãe',1]],bs.map(x=>{const sv=saiOf(x.b);return `<tr><td>${esc(x.b)}</td><td class="n">${esc(x.c)}</td><td style="font-size:11px">${sv.length?sv.map(s=>esc(s[0])).join('<br>'):'—'}</td><td>${sv.length?sv.map(s=>esc(s[1])).join('<br>'):'—'}</td><td class="n">${fmt(x.l)}</td><td class="n">${fmt(x.p)}</td></tr>`}),'big')}
+  <h2>Resultado por lote</h2>${limited([['Número do lote'],['Base'],['Código',1],['Pedidos mãe',1],['1º no lote'],['Último no lote'],['Lote criado em'],['Criado por']],rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td class="n">${esc(r[2])}</td><td class="n">${fmt(r[3])}</td><td>${esc(r[4])}</td><td>${esc(r[5])}</td><td>${esc(r[6])}</td><td style="font-size:11px">${esc(r[7])}</td></tr>`),30,'lotp')}
+  <p><button class="btn" id="dlL">⬇ Baixar resultado (CSV)</button></p>
+  <div class="foot">Pedidos do inserido em lote sem filhos (-) e sem lotes (BR), lotes sem duplicata, cruzados com Criação de lote (PA ANA, status Não utilizado). Lotes fora do relatório já foram utilizados. · Gerado em ${stamp()}</div>`;
+  bindMore(()=>rLotP(E));$('#dlL').onclick=()=>dl('lotes_pendentes_para_expedir.csv',['Número do lote','base','Código','Pedidos mãe','ID saída D+1','Saída prevista'],rows.map(r=>{const sv=saiOf(r[1]);return [r[0],r[1],r[2],r[3],sv.map(s=>s[0]).join(' / '),sv.map(s=>s[1]).join(' / ')]}));
+}
 function rRel(E){
   const rows=S.cur,M=opMatrix(rows),H=hourData(rows),es=[...E.values()].sort((a,b)=>b.n-a.n),G=groupsOf(E);
   const items=[
@@ -622,7 +637,7 @@ addEventListener('DOMContentLoaded',async()=>{
   try{
     const bin=Uint8Array.from(atob(el.textContent.trim()),c=>c.charCodeAt(0));
     const txt=await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
-    const E=JSON.parse(txt);S.wb=E.sheets;S.file=E.label;S.size=0;S.embed=E.updated;S.metaDia=E.metaDia||0;S.metaRot=E.metaRot||'';S.trucks=E.trucks||[];S.viag=E.viag||null;S.trucksAt=E.trucksAt||'';S.saidas=E.saidas||{};S.saidasN=null;S.saidasRot=E.saidasRot||'';prep();
+    const E=JSON.parse(txt);S.wb=E.sheets;S.file=E.label;S.size=0;S.embed=E.updated;S.metaDia=E.metaDia||0;S.metaRot=E.metaRot||'';S.trucks=E.trucks||[];S.viag=E.viag||null;S.trucksAt=E.trucksAt||'';S.saidas=E.saidas||{};S.lotp=E.lotp||null;S.saidasN=null;S.saidasRot=E.saidasRot||'';prep();
   }catch(e){console.error(e)}
   ld.classList.remove('on');render();
 });
