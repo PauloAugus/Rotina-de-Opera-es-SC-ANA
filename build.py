@@ -95,7 +95,7 @@ if opts.get('--criacao'):
     rowsl = []
     for _, r in g[ok].iterrows():
         c = cr.loc[r['Número do lote']]
-        rowsl.append([r['Número do lote'], str(c['Nome do destino do lote']), str(c['Código de dois segmentos']), int(r['n']), str(r['ini'])[11:16], str(r['fim'])[11:16], str(c['Horário de criação'])[5:16].replace('-', '/'), str(c['Criado por'])])
+        rowsl.append([r['Número do lote'], str(c['Nome do destino do lote']), str(c['Código de dois segmentos']), int(r['n']), str(r['ini'])[11:16], str(r['fim'])[11:16], (lambda h: h[8:10] + '/' + h[5:7] + ' ' + h[11:16])(str(c['Horário de criação'])), str(c['Criado por'])])
     lotp = {'rows': rowsl, 'semReg': int((~ok).sum()), 'semRegN': int(g[~ok]['n'].sum()), 'totLotes': int(len(g)), 'rot': opts.get('--criacao-rotulo', '')}
 saidas = {}
 if opts.get('--saidas'):
