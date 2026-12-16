@@ -5,6 +5,7 @@ uso: python3 build.py <inserido_em_lote.xlsx> <referencias.xlsx> <saida index.ht
 referencias.xlsx: abas 'base' (Nome do destino do lote | Código de dois segmentos) e 'Distribuição de bases'.
 --rotas=<Rotas transporte.xlsx> --chegadas=<Chegadas ao centro.xlsx> --chegadas-em="texto" (opcional): painel Carretas da Troncal.
 --viagens=<json id->{chk,deslacre}> (opcional): status das carretas pela Consulta de Viagens (deslacre -> processamento/concluída; sem deslacre com check-in -> aguardando deslacre; sem ambos -> em trânsito).
+--plano=<Rotas transporte do dia>,<dia+1>,<dia+2> (opcional): planilhas (separadas por vírgula) para o módulo Planejamento.
 --excluir-ids=ID1,ID2 (opcional): tira da lista de carretas e da meta os IDs já processados em outro dia.
 --lote-amplo=<lote 06-07.xlsx> --carregamento=<Digitalização de carregamento.xlsx> (opcional): módulo Fluxo (chegada → lote → carregamento).
 --dia=AAAA-MM-DD (opcional): restringe o painel ao dia.
@@ -97,12 +98,20 @@ if opts.get('--criacao'):
         c = cr.loc[r['Número do lote']]
         rowsl.append([r['Número do lote'], str(c['Nome do destino do lote']), str(c['Código de dois segmentos']), int(r['n']), str(r['ini'])[11:16], str(r['fim'])[11:16], (lambda h: h[8:10] + '/' + h[5:7] + ' ' + h[11:16])(str(c['Horário de criação'])), str(c['Criado por'])])
     lotp = {'rows': rowsl, 'semReg': int((~ok).sum()), 'semRegN': int(g[~ok]['n'].sum()), 'totLotes': int(len(g)), 'rot': opts.get('--criacao-rotulo', '')}
+plan = []
+if opts.get('--plano'):
+    import re as _re, sys as _sy
+    _sy.path.insert(0, str(Path(__file__).parent))
+    import carretas as _c
+    for fp in [x.strip() for x in opts['--plano'].split(',') if x.strip()]:
+        m = _re.search(r'(\d\d)-(\d\d)-\d\d\.xlsx$', fp)
+        plan.append({'d': (m[1] + '/' + m[2]) if m else '', 'rows': _c.read_plan(fp)})
 saidas = {}
 if opts.get('--saidas'):
     import json as _s
     for k, lst in _s.load(open(opts['--saidas'], encoding='utf-8')).items():
         saidas[k] = [[i, h[8:10] + '/' + h[5:7] + ' ' + h[11:16]] for i, h in lst]
-payload = json.dumps({'lotp': lotp, 'saidas': saidas, 'saidasRot': opts.get('--saidas-rotulo', ''), 'viag': viag, 'trucks': trucks, 'trucksAt': opts.get('--chegadas-em', ''), 'agora': opts.get('--agora') or __import__('datetime').datetime.now(__import__('zoneinfo').ZoneInfo('America/Sao_Paulo')).strftime('%d/%m %H:%M'), 'label': label, 'updated': upd, 'metaDia': meta_dia, 'metaRot': meta_rot, 'sheets': sheets}, ensure_ascii=False, separators=(',', ':'), default=str)
+payload = json.dumps({'plan': plan, 'lotp': lotp, 'saidas': saidas, 'saidasRot': opts.get('--saidas-rotulo', ''), 'viag': viag, 'trucks': trucks, 'trucksAt': opts.get('--chegadas-em', ''), 'agora': opts.get('--agora') or __import__('datetime').datetime.now(__import__('zoneinfo').ZoneInfo('America/Sao_Paulo')).strftime('%d/%m %H:%M'), 'label': label, 'updated': upd, 'metaDia': meta_dia, 'metaRot': meta_rot, 'sheets': sheets}, ensure_ascii=False, separators=(',', ':'), default=str)
 b64 = base64.b64encode(gzip.compress(payload.encode('utf-8'), 9)).decode()
 tpl = (Path(__file__).parent / 'template.html').read_text(encoding='utf-8')
 Path(out).write_text(tpl.replace('__EMBED__', b64), encoding='utf-8')
