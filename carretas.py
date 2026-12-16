@@ -25,19 +25,21 @@ def read_rotas(path):
     return out
 
 def read_plan(path):
-    """Aba Troncal de um 'Rotas transporte': linhas do plano com chegada (da Situação 'Chegou dd/mm HH:MM')."""
+    """Abas Troncal e Secundária de um 'Rotas transporte': linhas do plano (tp, chegada da Situação 'Chegou dd/mm HH:MM')."""
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
-    ws = next((w for w in wb.worksheets if 'troncal' in w.title.lower()), wb.worksheets[0])
-    out, on = [], False
-    for r in ws.iter_rows(values_only=True):
-        if not on:
-            if r and _s(r[0]).upper().startswith('ID'): on = True
-            continue
-        if not r or not _s(r[0]) or _s(r[0]).lower().startswith('total'): break
-        raw = '' if r[7] is None else str(r[7])
-        m = re.search(r'(\d\d/\d\d \d\d:\d\d)', raw)
-        out.append({'id': _s(r[0]), 'placa': _s(r[1]), 'transp': _s(r[2]), 'rota': _s(r[3]), 'origem': _s(r[4]),
-                    'prev': _s(r[6]), 'chk': m[1] if m else '', 'sit': raw.split(' / ')[0].strip() if not m else 'Chegou', 'mae': int(r[8] or 0)})
+    out = []
+    for ws in wb.worksheets:
+        tp = 'Secundária' if ('secund' in ws.title.lower() or 'supl' in ws.title.lower() or '支线' in ws.title) else 'Troncal'
+        on = False
+        for r in ws.iter_rows(values_only=True):
+            if not on:
+                if r and _s(r[0]).upper().startswith('ID'): on = True
+                continue
+            if not r or not _s(r[0]) or _s(r[0]).lower().startswith('total'): break
+            raw = '' if r[7] is None else str(r[7])
+            m = re.search(r'(\d\d/\d\d \d\d:\d\d)', raw)
+            out.append({'tp': tp, 'id': _s(r[0]), 'placa': _s(r[1]), 'transp': _s(r[2]), 'rota': _s(r[3]), 'origem': _s(r[4]),
+                        'prev': _s(r[6]), 'chk': m[1] if m else '', 'sit': raw.split(' / ')[0].strip() if not m else 'Chegou', 'mae': int(r[8] or 0)})
     return out
 
 def _ft(v):
