@@ -5,7 +5,7 @@ uso: python3 build.py <inserido_em_lote.xlsx> <referencias.xlsx> <saida index.ht
 referencias.xlsx: abas 'base' (Nome do destino do lote | Código de dois segmentos) e 'Distribuição de bases'.
 --rotas=<Rotas transporte.xlsx> --chegadas=<Chegadas ao centro.xlsx> --chegadas-em="texto" (opcional): painel Carretas da Troncal.
 --viagens=<json id->{chk,deslacre}> (opcional): status das carretas pela Consulta de Viagens (deslacre -> processamento/concluída; sem deslacre com check-in -> aguardando deslacre; sem ambos -> em trânsito).
---plano=<Rotas transporte do dia>,<dia+1>,<dia+2> (opcional): planilhas (separadas por vírgula) para o módulo Planejamento.
+--plano=<planilhas Rotas transporte de dezembro, separadas por vírgula> (opcional) e --jms-viagens=<txt ID status chegada deslacre> para o módulo Planejamento.
 --excluir-ids=ID1,ID2 (opcional): tira da lista de carretas e da meta os IDs já processados em outro dia.
 --lote-amplo=<lote 06-07.xlsx> --carregamento=<Digitalização de carregamento.xlsx> (opcional): módulo Fluxo (chegada → lote → carregamento).
 --dia=AAAA-MM-DD (opcional): restringe o painel ao dia.
@@ -106,6 +106,21 @@ if opts.get('--plano'):
     for fp in [x.strip() for x in opts['--plano'].split(',') if x.strip()]:
         m = _re.search(r'(\d\d)-(\d\d)-\d\d\.xlsx$', fp)
         plan.append({'d': (m[1] + '/' + m[2]) if m else '', 'rows': _c.read_plan(fp)})
+if plan and opts.get('--jms-viagens'):
+    _f = lambda h: (h[3:5] + '/' + h[0:2] + ' ' + h[6:11]) if len(h) >= 11 else ''
+    _v = {}
+    import re as _re2
+    for _ln in open(opts['--jms-viagens'], encoding='utf-8'):
+        _m = _re2.match(r'(\S+) (Em Trânsito|\S+)(.*)$', _ln.strip())
+        if _m:
+            _t = _re2.findall(r'\d\d-\d\d \d\d:\d\d|-(?= |$)', _m[3])
+            _v[_m[1]] = (_m[2], _f(_t[0]) if len(_t) > 0 and _t[0] != '-' else '', _f(_t[1]) if len(_t) > 1 and _t[1] != '-' else '')
+    for _d in plan:
+        for _r in _d['rows']:
+            if _r['id'] in _v:
+                _st, _chk, _dsl = _v[_r['id']]
+                _r['sit'] = _st; _r['desl'] = _dsl
+                _r['chk'] = _chk or (_dsl if _st == 'Concluído' else '')
 saidas = {}
 if opts.get('--saidas'):
     import json as _s

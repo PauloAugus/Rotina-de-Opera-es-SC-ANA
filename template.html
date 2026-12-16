@@ -485,34 +485,39 @@ function planPanel(){const PL=(S.plan||[]).filter(x=>x.rows&&x.rows.length),TR=S
   const cl={'Concluída':'#1a9d57','Em processamento':'#e08a00','Em andamento':'#e08a00','Aguardando deslacre':'#7a58d6','Em trânsito':'#2f6fd0','Em Trânsito':'#2f6fd0','Chegou':'#1a9d57','Programado':'#6b7a90','Planejado':'#6b7a90','Chegou · sem bipes':'#7a58d6'};
   const pt=v=>{const m=/^(\d\d)\/(\d\d) (\d\d):(\d\d)$/.exec(v||'');return m?new Date(2026,+m[2]-1,+m[1],+m[3],+m[4]).getTime()/60000:null};
   const hm=x=>{x=Math.round(Math.abs(x));const h=Math.floor(x/60),m=x%60;return h?`${h}h${String(m).padStart(2,'0')}`:`${m}min`};
-  const ag=pt(S.agora);
+  const ag=pt(S.agora),hoje=ag==null?null:Math.floor(ag/1440)*1440-new Date().getTimezoneOffset()*0;
   const pr=t=>{const pv=pt(t.prev),ch=pt(t.chk);if(pv==null)return{k:'—',c:'var(--mut)',d:''};
     if(ch!=null){const d=ch-pv;return d>0?{k:'Chegou atrasada',c:'#c0392b',d:'+'+hm(d)+' após a previsão'}:{k:'Chegou em dia',c:'#1a9d57',d:d<-1?hm(d)+' antes da previsão':'no horário'}}
     if(ag==null)return{k:'Aguardando chegada',c:'#2f6fd0',d:''};
-    const d=ag-pv;if(d>0)return{k:'Atrasada',c:'#c0392b',d:'há '+hm(d)+' da previsão'};
+    const d=ag-pv;if(d>0)return t.hist?{k:'Sem chegada registrada',c:'#6b7a90',d:'previsão vencida há '+hm(d)}:{k:'Atrasada',c:'#c0392b',d:'há '+hm(d)+' da previsão'};
     return d>=-60?{k:'Chegando',c:'#e08a00',d:'faltam '+hm(d)}:{k:'Em dia',c:'#1a9d57',d:'faltam '+hm(d)}};
-  const days=PL.length?PL:[{d:'',rows:TR.map(t=>({tp:'Troncal',id:t.id,placa:t.placa,transp:t.transp,rota:t.rota,prev:t.prev,mae:t.mae,sit:''}))}];
   const live=Object.fromEntries(TR.map(t=>[t.id,t]));
-  const lab=['hoje','amanhã','depois de amanhã'];
-  const F=S.pf=S.pf||{tp:'',dia:'',k:''};
-  const ALL=days.map((dy,di)=>({d:dy.d,lab:PL.length?lab[di]||'':'',P:dy.rows.map(r=>{const t=live[r.id]||{};const o={tp:r.tp||'Troncal',id:r.id,placa:t.placa||r.placa,transp:t.transp||r.transp,rota:t.rota||r.rota,prev:r.prev||t.prev,chk:t.chk!==undefined?t.chk:r.chk,desl:t.desl||'',mae:t.mae||r.mae,st:t.status||r.sit};return{t:o,p:pr(o)}})}));
-  const base=ALL.map(x=>({...x,P:x.P.filter(y=>(!F.tp||y.t.tp===F.tp)&&(!F.dia||x.d===F.dia))}));
+  const seen={};PL.forEach(dy=>dy.rows.forEach(r=>{seen[r.id]=r}));
+  const dayOf=v=>(v||'').slice(0,5);
+  const hojeD=(S.agora||'').slice(0,5);
+  const ALL=Object.values(seen).map(r=>{const t=live[r.id]||{};const dia=dayOf(r.prev||t.prev);
+    const o={id:r.id,dia,placa:t.placa||r.placa,transp:t.transp||r.transp,rota:t.rota||r.rota,prev:r.prev||t.prev,chk:t.chk!==undefined?t.chk:r.chk,desl:t.desl||r.desl||'',mae:t.mae||r.mae,st:t.status||r.sit,hist:!live[r.id]&&pt(r.prev)!=null&&ag!=null&&pt(r.prev)<Math.floor(ag/1440)*1440&&!r.chk};
+    return{t:o,p:pr(o)}}).sort((a,b)=>(pt(a.t.prev)||0)-(pt(b.t.prev)||0));
+  const F=S.pf=S.pf||{dia:'',st:'',pz:'',k:''};
   const grp={'Atrasadas':['Atrasada','Chegou atrasada'],'Em dia (todas)':['Em dia','Chegando','Chegou em dia','Aguardando chegada']};
   const okK=y=>!F.k||(grp[F.k]?grp[F.k].includes(y.p.k):y.p.k===F.k);
-  const flat=base.flatMap(x=>x.P),cnt=k=>flat.filter(y=>grp[k]?grp[k].includes(y.p.k):y.p.k===k).length;
+  const ok=y=>(!F.dia||y.t.dia===F.dia)&&(!F.st||y.t.st===F.st)&&(!F.pz||y.p.k===F.pz);
+  const sel=ALL.filter(ok),flat=sel,cnt=k=>flat.filter(y=>grp[k]?grp[k].includes(y.p.k):y.p.k===k).length;
+  const rows=sel.filter(okK);
   const bal=(k,c,lbl)=>{const on=F.k===k;return `<span data-pk="${esc(k)}" style="cursor:pointer;display:inline-block;margin:0 8px 6px 0;padding:6px 12px;border-radius:18px;border:2px solid ${c};background:${on?c:'transparent'};color:${on?'#fff':'inherit'};font-size:12px"><b>${cnt(k)}</b> ${lbl||k}</span>`};
+  const uniq=a=>[...new Set(a)].filter(Boolean);
+  const dias=uniq(ALL.map(y=>y.t.dia)).sort((a,b)=>a.slice(3)+a.slice(0,2)<b.slice(3)+b.slice(0,2)?-1:1);
+  const sts=uniq(ALL.map(y=>y.t.st)).sort(),pzs=uniq(ALL.map(y=>y.p.k)).sort();
   const opt=(a,v,l)=>`<option value="${esc(v)}"${a===v?' selected':''}>${esc(l)}</option>`;
-  const dopts=opt(F.dia,'','Todos os dias')+ALL.map(x=>opt(F.dia,x.d,x.d+(x.lab?' ('+x.lab+')':''))).join('');
-  const head=`<div class="panel" style="margin-top:12px"><h3>Planejamento Troncal · viagens de hoje até +2 dias · ${flat.length} viagens</h3><div class="pb">
-   <div style="margin-bottom:8px">${bal('Atrasadas','#c0392b','carretas atrasadas')}${bal('Em dia (todas)','#1a9d57','carretas em dia')}${bal('Atrasada','#c0392b')}${bal('Chegou atrasada','#c0392b')}${bal('Chegando','#e08a00')}${bal('Em dia','#1a9d57')}${bal('Chegou em dia','#1a9d57')}${bal('Aguardando chegada','#2f6fd0')}</div>
-   <div style="font-size:12px;display:flex;gap:12px;flex-wrap:wrap;align-items:center"><label>Dia <select id="pf-dia">${dopts}</select></label><button id="pf-clr" class="btn">Limpar filtros</button><span style="color:var(--mut)">Posição ${esc(S.agora||'—')} · viagens Troncal (JMS)</span></div></div></div>`;
-  const tabs=base.map(x=>{const P=x.P.filter(okK);if(!P.length)return'';const tot=P.reduce((a,y)=>a+y.t.mae,0);
-    return `<div class="panel" style="margin-top:12px"><h3>${esc(x.d||'Dia')}${x.lab?' ('+x.lab+')':''} · ${P.length} viagens · ${fmt(tot)} pedidos mãe</h3><div class="pb"><div style="overflow:auto"><table style="font-size:12px"><thead><tr><th>ID</th><th>Placa</th><th>Transportadora</th><th>Rota</th><th>Previsão</th><th>Chegada (JMS)</th><th>Deslacre</th><th style="text-align:right">Pedidos mãe</th><th>Prazo</th><th>Status</th></tr></thead><tbody>${P.map(({t,p})=>`<tr><td>${esc(t.id)}</td><td><b>${esc(t.placa||'—')}</b></td><td>${esc(t.transp||'—')}</td><td>${esc(t.rota)}</td><td>${esc(t.prev)}</td><td>${esc(t.chk||'—')}</td><td>${esc(t.desl||'—')}</td><td style="text-align:right">${fmt(t.mae)}</td><td><b style="color:${p.c}">${p.k}</b>${p.d?`<br><small style="color:var(--mut)">${p.d}</small>`:''}</td><td><b style="color:${cl[t.st]||'var(--mut)'}">${esc(t.st||'—')}</b></td></tr>`).join('')}<tr style="font-weight:700"><td colspan="7">Total</td><td style="text-align:right">${fmt(tot)}</td><td colspan="2"></td></tr></tbody></table></div></div></div>`}).join('');
-  return head+(tabs||'<div class="empty"><p>Nenhuma viagem com esses filtros.</p></div>')}
-function planBind(){const rr=()=>rPlan();view.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{const k=b.dataset.pk.trim();S.pf=S.pf||{tp:'',dia:'',k:''};S.pf.k=S.pf.k===k?'':k;rr()});
-  const a=view.querySelector('#pf-tp'),b=view.querySelector('#pf-dia'),c=view.querySelector('#pf-clr');S.pf=S.pf||{tp:'',dia:'',k:''};
-  if(b)b.onchange=()=>{S.pf.dia=b.value;rr()};if(c)c.onclick=()=>{S.pf={tp:'',dia:'',k:''};rr()}}
-function rPlan(E){view.innerHTML=`<h1>Planejamento</h1><div class="cap">${srcline()} · Planejamento Troncal (hoje + 2 dias, planilhas "Rotas transporte") e Carretas da Troncal${S.trucksAt?' · '+esc(S.trucksAt):''}</div>${planPanel()||'<div class="empty"><p>Sem planilha “Rotas transporte” nesta rodada.</p></div>'}${trucksPanel()}`;planBind();bindMore&&0}
+  const tot=rows.reduce((a,y)=>a+y.t.mae,0);
+  return `<div class="panel" style="margin-top:12px"><h3>Planejamento Troncal · ${ALL.length} viagens de dezembro</h3><div class="pb">
+   <div style="margin-bottom:8px">${bal('Atrasadas','#c0392b','carretas atrasadas')}${bal('Em dia (todas)','#1a9d57','carretas em dia')}${bal('Atrasada','#c0392b')}${bal('Chegou atrasada','#c0392b')}${bal('Chegando','#e08a00')}${bal('Em dia','#1a9d57')}${bal('Chegou em dia','#1a9d57')}${bal('Aguardando chegada','#2f6fd0')}${bal('Sem chegada registrada','#6b7a90')}</div>
+   <div style="font-size:12px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><label>Dia <select id="pf-dia"><option value="">Todos</option>${dias.map(d=>opt(F.dia,d,d+(d===hojeD?' (hoje)':''))).join('')}</select></label><label>Status <select id="pf-st"><option value="">Todos</option>${sts.map(d=>opt(F.st,d,d)).join('')}</select></label><label>Prazo <select id="pf-pz"><option value="">Todos</option>${pzs.map(d=>opt(F.pz,d,d)).join('')}</select></label><button id="pf-clr" class="btn">Limpar filtros</button><span style="color:var(--mut)">Posição ${esc(S.agora||'—')} · ${rows.length} viagens · ${fmt(tot)} pedidos mãe</span></div>
+   <div style="overflow:auto;max-height:70vh"><table style="font-size:12px"><thead><tr><th>Dia</th><th>ID</th><th>Placa</th><th>Transportadora</th><th>Rota</th><th>Previsão</th><th>Chegada (JMS)</th><th>Deslacre</th><th style="text-align:right">Pedidos mãe</th><th>Prazo</th><th>Status</th></tr></thead><tbody>${rows.map(({t,p})=>`<tr><td>${esc(t.dia)}</td><td>${esc(t.id)}</td><td><b>${esc(t.placa||'—')}</b></td><td>${esc(t.transp||'—')}</td><td>${esc(t.rota)}</td><td>${esc(t.prev)}</td><td>${esc(t.chk||'—')}</td><td>${esc(t.desl||'—')}</td><td style="text-align:right">${fmt(t.mae)}</td><td><b style="color:${p.c}">${p.k}</b>${p.d?`<br><small style="color:var(--mut)">${p.d}</small>`:''}</td><td><b style="color:${cl[t.st]||'var(--mut)'}">${esc(t.st||'—')}</b></td></tr>`).join('')||'<tr><td colspan="11">Nenhuma viagem com esses filtros.</td></tr>'}<tr style="font-weight:700"><td colspan="8">Total</td><td style="text-align:right">${fmt(tot)}</td><td colspan="2"></td></tr></tbody></table></div></div></div>`}
+function planBind(){const rr=()=>rPlan();S.pf=S.pf||{dia:'',st:'',pz:'',k:''};view.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{const k=b.dataset.pk.trim();S.pf.k=S.pf.k===k?'':k;rr()});
+  [['pf-dia','dia'],['pf-st','st'],['pf-pz','pz']].forEach(([id,f])=>{const s=view.querySelector('#'+id);if(s)s.onchange=()=>{S.pf[f]=s.value;rr()}});
+  const c=view.querySelector('#pf-clr');if(c)c.onclick=()=>{S.pf={dia:'',st:'',pz:'',k:''};rr()}}
+function rPlan(E){view.innerHTML=`<h1>Planejamento</h1><div class="cap">${srcline()} · Planejamento Troncal (todos os dias de dezembro, planilhas "Rotas transporte") e Carretas da Troncal${S.trucksAt?' · '+esc(S.trucksAt):''}</div>${planPanel()||'<div class="empty"><p>Sem planilha “Rotas transporte” nesta rodada.</p></div>'}${trucksPanel()}`;planBind();bindMore&&0}
 function trucksPanel(){const T=S.trucks||[];if(!T.length)return'';
   const cl={'Concluída':'#1a9d57','Em processamento':'#e08a00','Em andamento':'#e08a00','Aguardando deslacre':'#7a58d6','Em trânsito':'#2f6fd0','Chegou · sem bipes':'#7a58d6'},n=k=>T.filter(t=>t.status===k).length;
   const chip=k=>`<span style="display:inline-block;margin-right:14px"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${cl[k]};margin-right:5px"></i>${k}: <b>${n(k)}</b></span>`;
