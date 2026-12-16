@@ -438,7 +438,7 @@ function rDash(E){
      <div class="mrows"><div class="r">Pedidos Expedidos:<b>${fmt(ins)}</b></div><div class="r">Meta Total:<b>${fmt(meta)}</b></div><div class="r">Saldo da meta:<b class="${saldo<0?'neg':'pos'}">${sgn(saldo)}</b></div></div>
      <div style="font-size:11px;margin:10px 4px 0">Progresso · ${fmt(ins)} / ${fmt(meta)}</div><div class="prog"><i style="width:${Math.min(p*100,100)}%"></i></div>`}</div></div>
   </div>
-  ${trucksPanel()}
+  ${planPanel()}${trucksPanel()}
   <div class="panel" style="margin-top:12px"><h3>Heatmap de produtividade${rk.length>hv.length?' · top '+hv.length+' de '+rk.length+' digitalizadores':''}</h3><div class="pb"><button class="btn" id="bH">🔍 Ampliar heatmap</button><div id="cHeat" style="margin-top:6px"></div></div></div>
   ${eqo.length?`<div class="panel" style="margin-top:12px"><h3>Heatmap de produtividade · Equipamentos</h3><div class="pb"><button class="btn" id="bE">🔍 Ampliar</button><div id="cEq" style="margin-top:6px"></div></div></div>`:''}
   <div class="panel" style="margin-top:12px"><h3>Ranking de digitalizadores${rk.length>10?' · top 10 de '+rk.length+' pessoas':''}</h3><div class="pb"><button class="btn" id="bR">🔍 Ampliar ranking</button><div id="cRank" style="margin-top:6px"></div></div></div>
@@ -481,6 +481,21 @@ function rFlux(E){const T=S.trucks||[];
   <div class="panel"><h3>Fluxo por ID de viagem · ${T.length} IDs</h3><div class="pb"><div style="font-size:12px;margin:2px 0 10px">${Object.keys(FXC).map(chip).join('')}</div>
   <div style="overflow:auto"><table style="font-size:12px"><thead><tr><th>ID de viagem</th><th style="text-align:right">Pedidos mãe</th><th style="text-align:right">Recebidos</th><th style="text-align:right">Lote</th><th style="text-align:right">Carregados</th><th style="text-align:right">Sem carregar</th><th>Avanço</th></tr></thead><tbody>${rows.join('')}<tr style="font-weight:700"><td>Total</td><td class="n">${fmt(sm(t=>t.mae))}</td><td class="n">${cell({id:'todos',placa:''},-1,'rec',R,'Recebidos')}</td><td class="n">${cell({id:'todos',placa:''},-1,'lote',Lt,'Em lote')}</td><td class="n">${cell({id:'todos',placa:''},-1,'carr',Ct,'Carregados')}</td><td class="n">${cell({id:'todos',placa:''},-1,'pend',R-Ct,'Recebidos sem carregamento')}</td><td></td></tr></tbody></table></div>
   <p class="cap" style="margin:8px 0 0">Clique em Recebidos, Lote, Carregados ou Sem carregar para ver os pedidos logo abaixo. Casamento pelo pedido mãe.</p></div></div>`;bindMore(()=>rFlux(E))}
+function planPanel(){const T=S.trucks||[];if(!T.length)return'';
+  const cl={'Concluída':'#1a9d57','Em processamento':'#e08a00','Em andamento':'#e08a00','Aguardando deslacre':'#7a58d6','Em trânsito':'#2f6fd0','Chegou · sem bipes':'#7a58d6'};
+  const pt=v=>{const m=/^(\d\d)\/(\d\d) (\d\d):(\d\d)$/.exec(v||'');return m?new Date(2026,+m[2]-1,+m[1],+m[3],+m[4]).getTime()/60000:null};
+  const hm=x=>{x=Math.round(Math.abs(x));const h=Math.floor(x/60),m=x%60;return h?`${h}h${String(m).padStart(2,'0')}`:`${m}min`};
+  const ag=pt(S.agora);
+  const pr=t=>{const pv=pt(t.prev),ch=pt(t.chk);if(pv==null)return{k:'—',c:'var(--mut)',o:3,d:''};
+    if(ch!=null){const d=ch-pv;return d>0?{k:'Chegou atrasada',c:'#c0392b',o:0,d:'+'+hm(d)+' após a previsão'}:{k:'Chegou em dia',c:'#1a9d57',o:2,d:d<-1?hm(d)+' antes da previsão':'no horário'}}
+    if(ag==null)return{k:'Aguardando chegada',c:'#2f6fd0',o:3,d:''};
+    const d=ag-pv;if(d>0)return{k:'Atrasada',c:'#c0392b',o:0,d:'há '+hm(d)+' da previsão'};
+    return d>=-60?{k:'Chegando',c:'#e08a00',o:1,d:'faltam '+hm(d)}:{k:'Em dia',c:'#1a9d57',o:2,d:'faltam '+hm(d)}};
+  const P=T.map(t=>({t,p:pr(t)})),n=k=>P.filter(x=>x.p.k===k).length,tot=T.reduce((x,t)=>x+t.mae,0);
+  const chip=(k,c)=>n(k)?`<span style="display:inline-block;margin-right:14px"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${c};margin-right:5px"></i>${k}: <b>${n(k)}</b></span>`:'';
+  return `<div class="panel" style="margin-top:12px"><h3>Planejamento Troncal · ${T.length} IDs</h3><div class="pb">
+   <div style="font-size:12px;margin:2px 0 10px">${chip('Atrasada','#c0392b')}${chip('Chegou atrasada','#c0392b')}${chip('Chegando','#e08a00')}${chip('Em dia','#1a9d57')}${chip('Chegou em dia','#1a9d57')}<span style="color:var(--mut)">Pedidos mãe planejados: <b>${fmt(tot)}</b>${S.agora?' · posição '+esc(S.agora):''}</span></div>
+   <div style="overflow:auto"><table style="font-size:12px"><thead><tr><th>ID</th><th>Placa</th><th>Transportadora</th><th>Rota</th><th>Previsão</th><th>Chegada (JMS)</th><th>Deslacre</th><th style="text-align:right">Pedidos mãe</th><th>Prazo</th><th>Status</th></tr></thead><tbody>${P.map(({t,p})=>`<tr><td>${esc(t.id)}</td><td><b>${esc(t.placa)}</b></td><td>${esc(t.transp)}</td><td>${esc(t.rota)}</td><td>${esc(t.prev)}</td><td>${esc(t.chk||'—')}</td><td>${esc(t.desl||'—')}</td><td style="text-align:right">${fmt(t.mae)}</td><td><b style="color:${p.c}">${p.k}</b>${p.d?`<br><small style="color:var(--mut)">${p.d}</small>`:''}</td><td><b style="color:${cl[t.status]||'var(--mut)'}">${esc(t.status)}</b></td></tr>`).join('')}<tr style="font-weight:700"><td colspan="7">Total</td><td style="text-align:right">${fmt(tot)}</td><td colspan="2"></td></tr></tbody></table></div></div></div>`}
 function trucksPanel(){const T=S.trucks||[];if(!T.length)return'';
   const cl={'Concluída':'#1a9d57','Em processamento':'#e08a00','Em andamento':'#e08a00','Aguardando deslacre':'#7a58d6','Em trânsito':'#2f6fd0','Chegou · sem bipes':'#7a58d6'},n=k=>T.filter(t=>t.status===k).length;
   const chip=k=>`<span style="display:inline-block;margin-right:14px"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${cl[k]};margin-right:5px"></i>${k}: <b>${n(k)}</b></span>`;
@@ -632,7 +647,7 @@ addEventListener('DOMContentLoaded',async()=>{
   try{
     const bin=Uint8Array.from(atob(el.textContent.trim()),c=>c.charCodeAt(0));
     const txt=await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
-    const E=JSON.parse(txt);S.wb=E.sheets;S.file=E.label;S.size=0;S.embed=E.updated;S.metaDia=E.metaDia||0;S.metaRot=E.metaRot||'';S.trucks=E.trucks||[];S.viag=E.viag||null;S.trucksAt=E.trucksAt||'';S.saidas=E.saidas||{};S.lotp=E.lotp||null;S.saidasN=null;S.saidasRot=E.saidasRot||'';prep();
+    const E=JSON.parse(txt);S.wb=E.sheets;S.file=E.label;S.size=0;S.embed=E.updated;S.metaDia=E.metaDia||0;S.metaRot=E.metaRot||'';S.trucks=E.trucks||[];S.viag=E.viag||null;S.trucksAt=E.trucksAt||'';S.agora=E.agora||'';S.saidas=E.saidas||{};S.lotp=E.lotp||null;S.saidasN=null;S.saidasRot=E.saidasRot||'';prep();
   }catch(e){console.error(e)}
   ld.classList.remove('on');render();
 });

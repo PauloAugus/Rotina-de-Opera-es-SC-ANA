@@ -70,7 +70,7 @@ if opts.get('--rotas') and opts.get('--chegadas'):
         for t in trucks:
             v = V.get(t['id'])
             if not v: continue
-            t['chk'] = (v.get('chegada') or v.get('chk') or '')[5:16].replace('-', '/'); t['desl'] = (v.get('deslacre') or '')[5:16].replace('-', '/')
+            _f = lambda h: (h[8:10] + '/' + h[5:7] + ' ' + h[11:16]) if len(h) >= 16 else ''; t['chk'] = _f(v.get('chegada') or v.get('chk') or ''); t['desl'] = _f(v.get('deslacre') or '')
             if t['desl']: t['status'] = 'Concluída' if t['rec'] >= t['mae'] else 'Em processamento'
             elif v.get('chegada') or v.get('chk'): t['status'] = 'Aguardando deslacre'
             else: t['status'] = 'Em trânsito'
@@ -102,7 +102,7 @@ if opts.get('--saidas'):
     import json as _s
     for k, lst in _s.load(open(opts['--saidas'], encoding='utf-8')).items():
         saidas[k] = [[i, h[8:10] + '/' + h[5:7] + ' ' + h[11:16]] for i, h in lst]
-payload = json.dumps({'lotp': lotp, 'saidas': saidas, 'saidasRot': opts.get('--saidas-rotulo', ''), 'viag': viag, 'trucks': trucks, 'trucksAt': opts.get('--chegadas-em', ''), 'label': label, 'updated': upd, 'metaDia': meta_dia, 'metaRot': meta_rot, 'sheets': sheets}, ensure_ascii=False, separators=(',', ':'), default=str)
+payload = json.dumps({'lotp': lotp, 'saidas': saidas, 'saidasRot': opts.get('--saidas-rotulo', ''), 'viag': viag, 'trucks': trucks, 'trucksAt': opts.get('--chegadas-em', ''), 'agora': opts.get('--agora') or __import__('datetime').datetime.now(__import__('zoneinfo').ZoneInfo('America/Sao_Paulo')).strftime('%d/%m %H:%M'), 'label': label, 'updated': upd, 'metaDia': meta_dia, 'metaRot': meta_rot, 'sheets': sheets}, ensure_ascii=False, separators=(',', ':'), default=str)
 b64 = base64.b64encode(gzip.compress(payload.encode('utf-8'), 9)).decode()
 tpl = (Path(__file__).parent / 'template.html').read_text(encoding='utf-8')
 Path(out).write_text(tpl.replace('__EMBED__', b64), encoding='utf-8')
