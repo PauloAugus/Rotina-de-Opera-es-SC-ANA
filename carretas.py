@@ -29,6 +29,7 @@ def read_plan(path):
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
     out = []
     for ws in wb.worksheets:
+        if not ('troncal' in ws.title.lower() or '干线' in ws.title): continue
         tp = 'Secundária' if ('secund' in ws.title.lower() or 'supl' in ws.title.lower() or '支线' in ws.title) else 'Troncal'
         on = False
         for r in ws.iter_rows(values_only=True):
