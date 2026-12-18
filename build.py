@@ -130,6 +130,7 @@ if plan and opts.get('--jms-viagens'):
                 _st, _chk, _dsl = _v[_r['id']]
                 _r['sit'] = _st; _r['desl'] = _dsl
                 _r['chk'] = _chk or (_dsl if _st == 'Concluído' else '')
+                if not _chk and _dsl and _st == 'Concluído': _r['proc'] = 1   # só deslacre no sistema: mostra Processado
 saidas = {}
 if opts.get('--saidas'):
     import json as _s
