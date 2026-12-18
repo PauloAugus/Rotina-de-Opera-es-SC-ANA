@@ -6,6 +6,7 @@ referencias.xlsx: abas 'base' (Nome do destino do lote | Código de dois segment
 --rotas=<Rotas transporte.xlsx> --chegadas=<Chegadas ao centro.xlsx> --chegadas-em="texto" (opcional): painel Carretas da Troncal.
 --viagens=<json id->{chk,deslacre}> (opcional): status das carretas pela Consulta de Viagens (deslacre -> processamento/concluída; sem deslacre com check-in -> aguardando deslacre; sem ambos -> em trânsito).
 --plano=<planilhas Rotas transporte de dezembro, separadas por vírgula> (opcional) e --jms-viagens=<txt ID status chegada deslacre> para o módulo Planejamento.
+--rotas-ant=<Rotas transporte do dia anterior> (opcional): inclui na lista as carretas pendentes ou não concluídas do dia anterior (marcadas, fora da meta).
 --excluir-ids=ID1,ID2 (opcional): tira da lista de carretas e da meta os IDs já processados em outro dia.
 --lote-amplo=<lote 06-07.xlsx> --carregamento=<Digitalização de carregamento.xlsx> (opcional): módulo Fluxo (chegada → lote → carregamento).
 --dia=AAAA-MM-DD (opcional): restringe o painel ao dia.
@@ -62,19 +63,27 @@ trucks = []
 if opts.get('--rotas') and opts.get('--chegadas'):
     sys.path.insert(0, str(Path(__file__).parent))
     import carretas
-    trucks = carretas.build(opts['--rotas'], opts['--chegadas'])
-    if opts.get('--lote-amplo') and opts.get('--carregamento'):
-        carretas.fluxo(trucks, opts['--lote-amplo'], opts['--carregamento'])
-    if opts.get('--viagens'):
-        import json as _j
-        V = _j.load(open(opts['--viagens'], encoding='utf-8'))
-        for t in trucks:
-            v = V.get(t['id'])
-            if not v: continue
-            _f = lambda h: (h[8:10] + '/' + h[5:7] + ' ' + h[11:16]) if len(h) >= 16 else ''; t['chk'] = _f(v.get('chegada') or v.get('chk') or ''); t['desl'] = _f(v.get('deslacre') or '')
-            if t['desl']: t['status'] = 'Concluída' if t['rec'] >= t['mae'] else 'Em processamento'
-            elif v.get('chegada') or v.get('chk'): t['status'] = 'Aguardando deslacre'
-            else: t['status'] = 'Em trânsito'
+    def _proc(trucks):
+        if opts.get('--lote-amplo') and opts.get('--carregamento'):
+            carretas.fluxo(trucks, opts['--lote-amplo'], opts['--carregamento'])
+        if opts.get('--viagens'):
+            import json as _j
+            V = _j.load(open(opts['--viagens'], encoding='utf-8'))
+            for t in trucks:
+                v = V.get(t['id'])
+                if not v: continue
+                _f = lambda h: (h[8:10] + '/' + h[5:7] + ' ' + h[11:16]) if len(h) >= 16 else ''; t['chk'] = _f(v.get('chegada') or v.get('chk') or ''); t['desl'] = _f(v.get('deslacre') or '')
+                if t['desl']: t['status'] = 'Concluída' if t['rec'] >= t['mae'] else 'Em processamento'
+                elif v.get('chegada') or v.get('chk'): t['status'] = 'Aguardando deslacre'
+                else: t['status'] = 'Em trânsito'
+        return trucks
+    trucks = _proc(carretas.build(opts['--rotas'], opts['--chegadas']))
+    if opts.get('--rotas-ant'):   # pendentes / não concluídas do dia anterior entram na lista (fora da meta do dia)
+        _ids = {t['id'] for t in trucks}
+        for _fp in [x.strip() for x in opts['--rotas-ant'].split(',') if x.strip()]:
+            for t in _proc(carretas.build(_fp, opts['--chegadas'])):
+                if t['id'] not in _ids and t['status'] != 'Concluída':
+                    t['ant'] = True; trucks.append(t); _ids.add(t['id'])
     ex = {x.strip() for x in opts.get('--excluir-ids', '').split(',') if x.strip()}
     if ex:
         meta_dia -= sum(t['mae'] for t in trucks if t['id'] in ex)   # carretas já processadas em outro dia saem da meta
