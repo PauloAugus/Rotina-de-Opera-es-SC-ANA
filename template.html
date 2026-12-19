@@ -675,6 +675,13 @@ addEventListener('DOMContentLoaded',async()=>{
   ld.classList.remove('on');render();
 });
 </script>
+<script>
+/* logo fixa quando o painel roda dentro do iframe do Streamlit (a rolagem é da página externa) */
+(function(){try{var fe=window.frameElement;if(!fe)return;var P=window.parent,b=document.querySelector('.brand');if(!b)return;var tick=0;
+function upd(){tick=0;var r=fe.getBoundingClientRect().top,h=64,d=Math.max(0,h-(r+50));var a=document.querySelector('aside');var mx=a?a.scrollHeight-b.offsetHeight-80:d;b.style.transform=d?'translateY('+Math.min(d,mx)+'px)':'';}
+function q(){if(!tick)tick=P.requestAnimationFrame(upd)}
+P.document.addEventListener('scroll',q,true);P.addEventListener('resize',q);setInterval(upd,400);upd();}catch(e){}})();
+</script>
 <script id="jt-embed" type="text/plain">__EMBED__</script>
 </body>
 </html>
