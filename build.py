@@ -84,6 +84,26 @@ if opts.get('--rotas') and opts.get('--chegadas'):
             for t in _proc(carretas.build(_fp, opts['--chegadas'])):
                 if t['id'] not in _ids and t['status'] != 'Concluída':
                     t['ant'] = True; trucks.append(t); _ids.add(t['id'])
+    if opts.get('--plano') and opts.get('--jms-viagens') and opts.get('--dia'):   # viagens atrasadas "Em trânsito" (previsão vencida, ainda sem chegada) de dias anteriores entram na lista (fora da meta)
+        import re as _rl
+        _st = {}
+        for _ln in open(opts['--jms-viagens'], encoding='utf-8'):
+            _m = _rl.match(r'(\S+) (Em Trânsito|\S+)(.*)$', _ln.strip())
+            if _m: _st[_m[1]] = (_m[2], _m[3].split()[0] if _m[3].split() else '-')
+        _ag = opts.get('--agora') or ''
+        _key = lambda h: (h[3:5], h[0:2], h[6:11]) if len(h) >= 11 else None
+        _ids = {t['id'] for t in trucks}; _late = []
+        for _fp in [x.strip() for x in opts['--plano'].split(',') if x.strip()]:
+            _mm = _rl.search(r'(\d\d)-(\d\d)-(\d\d)\.xlsx$', _fp)
+            if not _mm or ('20' + _mm[3] + '-' + _mm[2] + '-' + _mm[1]) >= opts['--dia']: continue
+            for t in carretas.build(_fp, opts['--chegadas']):
+                _s = _st.get(t['id'])
+                if t['id'] in _ids or not _s or _s[0] != 'Em Trânsito' or _s[1] != '-': continue
+                if _ag and _key(t['prev']) and _key(_ag) and _key(t['prev']) >= _key(_ag): continue
+                t['ant'] = True; t['atrasada'] = True; _late.append(t); _ids.add(t['id'])
+        if _late:
+            for t in _proc(_late): t['status'] = 'Em trânsito'
+            trucks.extend(_late)
     ex = {x.strip() for x in opts.get('--excluir-ids', '').split(',') if x.strip()}
     if ex:
         meta_dia -= sum(t['mae'] for t in trucks if t['id'] in ex)   # carretas já processadas em outro dia saem da meta
