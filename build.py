@@ -29,7 +29,7 @@ ALIAS = {'Unidade de destino': 'Base Destino'}
 want = {c.lower() for c in COLS} | {'nome do cliente', 'unidade de destino'}
 d = pd.read_excel(lote, dtype=str, usecols=lambda c: str(c).strip().lower() in want)
 d = d.rename(columns=ALIAS)
-if opts.get('--dia'):   # só o dia do relatório (exports de janela ampla); ex.: --dia=2026-12-07
+if opts.get('--dia') and not opts.get('--janela-multidia'):   # só o dia do relatório (exports de janela ampla); ex.: --dia=2026-12-07
     d = d[d['Tempo de digitalização'].fillna('').str[:10] == opts['--dia']]
 # exporta do JMS traz também lotes (BR...) e pedidos filhos (com "-"): fica só pedido mãe (as repetições são mantidas, como na planilha-modelo)
 ped = d['Número de pedido JMS'].fillna('').str.strip()
